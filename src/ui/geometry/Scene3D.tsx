@@ -15,6 +15,11 @@ import {
   type LightVisualMode,
   type VisualMaterialPreset,
 } from './helpers';
+import { computeShowcaseLayout, ShowcaseContent } from './visual/ShowcaseScene';
+import type { ComponentLooks } from './visual/looks';
+
+/** Showcase: the luminaire as a catalogue picture. Drawing: axes, envelopes and millimetres. */
+export type SceneMode = 'showcase' | 'drawing';
 
 export type SelectionTarget =
   | { kind: 'element'; id: string }
@@ -35,6 +40,10 @@ type Scene3DProps = {
   showRoomPlanes: boolean;
   compactViewport?: boolean;
   captureRef: MutableRefObject<(() => string | null) | null>;
+  mode?: SceneMode;
+  looks?: ComponentLooks;
+  /** Finish picked in 3D Studio for the picture; otherwise each piece shows its recorded finish. */
+  finishOverride?: VisualMaterialPreset;
 };
 
 const DEG2RAD = Math.PI / 180;
@@ -50,6 +59,7 @@ function CameraController({
   radius,
   compactViewport,
   captureRef,
+  showcase = false,
 }: {
   preset: CameraPreset;
   trigger: number;
@@ -57,6 +67,7 @@ function CameraController({
   radius: number;
   compactViewport: boolean;
   captureRef: MutableRefObject<(() => string | null) | null>;
+  showcase?: boolean;
 }) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const boundsRef = useRef({ center, radius });
@@ -87,7 +98,7 @@ function CameraController({
     const { width, height } = sizeRef.current;
     const aspect = width / Math.max(1, height);
     const narrowBoost = compactViewport || aspect < 0.95 ? Math.min(1.9, 1.15 / Math.max(0.55, aspect)) : 1;
-    const dist = Math.max(2.1, activeRadius * 1.85) * narrowBoost;
+    const dist = Math.max(2.1, activeRadius * (showcase ? 2.05 : 1.85)) * narrowBoost;
     const [cx, cy, cz] = activeCenter;
 
     const ctrl = controlsRef.current;
@@ -98,7 +109,10 @@ function CameraController({
       ctrl.update();
     }
 
-    if (preset === 'iso') {
+    if (preset === 'iso' && showcase) {
+      // Catalogue angle: three-quarter view from a little above eye level.
+      camera.position.set(cx + dist * 0.62, cy + dist * 0.16, cz + dist * 1.02);
+    } else if (preset === 'iso') {
       camera.position.set(cx + dist * 0.72, cy + dist * 0.44, cz + dist * 0.85);
     } else if (preset === 'top') {
       camera.position.set(cx, cy + dist * 1.45, cz + 0.01);
@@ -113,7 +127,7 @@ function CameraController({
       ctrl.update();
       ctrl.enableDamping = prevDamping;
     }
-  }, [camera, compactViewport, preset, trigger]);
+  }, [camera, compactViewport, preset, showcase, trigger]);
 
   return (
     <OrbitControls
@@ -476,12 +490,17 @@ export function Scene3D({
   showRoomPlanes,
   compactViewport = false,
   captureRef,
+  mode = 'showcase',
+  looks = {},
+  finishOverride,
 }: Scene3DProps) {
   // A lost WebGL context is surfaced as a render error so SceneGuard can offer a restart.
   const [contextLost, setContextLost] = useState(false);
   const sceneTheme = useSceneTheme();
   if (contextLost) throw new Error('WebGL context lost');
   const layout = useMemo(() => computeVisualLayout(resolved), [resolved]);
+  const showcaseLayout = useMemo(() => computeShowcaseLayout(resolved, layout), [resolved, layout]);
+  const showcase = mode === 'showcase';
   const ceilingY = mmToMeters(layout.displayCeilingMm);
   const tabletopY = layout.displayTabletopMm !== null ? mmToMeters(layout.displayTabletopMm) : null;
 
@@ -491,7 +510,7 @@ export function Scene3D({
 
   return (
     <Canvas
-      shadows
+      shadows={showcase ? 'soft' : true}
       dpr={[1, 2]}
       camera={{ fov: 38, near: 0.05, far: 100, position: [3.2, 2.4, 3.8] }}
       gl={{ antialias: true, preserveDrawingBuffer: true }}
@@ -503,19 +522,34 @@ export function Scene3D({
       }}
       onPointerMissed={() => onSelect(null)}
     >
+      <CameraController
+        preset={cameraPreset}
+        trigger={cameraTrigger}
+        center={showcase ? showcaseLayout.center : layout.boundsCenterThree}
+        radius={showcase ? showcaseLayout.radius : layout.boundsRadiusMetres}
+        compactViewport={compactViewport}
+        captureRef={captureRef}
+        showcase={showcase}
+      />
+
+      {showcase ? (
+        <ShowcaseContent
+          resolved={resolved}
+          showcase={showcaseLayout}
+          materialPreset={materialPreset}
+          finishOverride={finishOverride}
+          looks={looks}
+          selection={selection}
+          onSelect={onSelect}
+          dark={sceneTheme === darkScene}
+          glow={!compactViewport}
+        />
+      ) : (
+      <>
       <color attach="background" args={[sceneTheme.background]} />
       <hemisphereLight args={['#ffffff', '#dad7ce', 1.1]} />
       <directionalLight position={[4, 8, 5]} intensity={1.15} castShadow shadow-mapSize={[1024, 1024]} />
       <directionalLight position={[-4, 4, -3]} intensity={0.45} />
-
-      <CameraController
-        preset={cameraPreset}
-        trigger={cameraTrigger}
-        center={layout.boundsCenterThree}
-        radius={layout.boundsRadiusMetres}
-        compactViewport={compactViewport}
-        captureRef={captureRef}
-      />
 
       {/* Floor plane & architectural meter grid (Z = 0) */}
       <Grid
@@ -932,6 +966,8 @@ export function Scene3D({
           </group>
         );
       })}
+      </>
+      )}
     </Canvas>
   );
 }
