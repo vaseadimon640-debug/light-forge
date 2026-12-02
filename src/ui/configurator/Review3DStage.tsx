@@ -27,6 +27,7 @@ import {
 } from '../geometry/helpers';
 import type { SelectionTarget } from '../geometry/Scene3D';
 import { SceneGuard } from '../geometry/SceneGuard';
+import { componentLooksFromProject } from '../geometry/visual/looks';
 import { routes } from '../routes';
 import {
   formatIssuePath,
@@ -158,6 +159,8 @@ export function Review3DStage({
     return visualMaterialPresets[0];
   }, [project.components]);
 
+  const looks = useMemo(() => componentLooksFromProject(project), [project]);
+
   const saveFailedMessage =
     'Проект не сохранён: проверьте выделенные поля или сохраните заново. Переход и выпуск PDF остановлены, чтобы документ совпадал с сохранённым проектом.';
 
@@ -267,75 +270,21 @@ export function Review3DStage({
     }
   }
 
+  const openCount = audit.openItems.length;
+  const errorCount = audit.validationIssues.length;
+
   return (
     <section aria-labelledby="lfw-stage6-title" className="lfw-review-stage">
-      <div className="lfw-stage-head" style={{ marginBottom: 18 }}>
+      <div className="lfw-stage-head lfw-stage-head--quiet">
         <div>
-          <h1 id="lfw-stage6-title">Проверка, 3D и запрос фабрике</h1>
-          <p>
-            Проверьте 3D-предпросмотр, достоверность данных и выпустите двуязычный производственный PDF (EN / 中文) для фабрики.
-          </p>
+          <h1 id="lfw-stage6-title">Проверка и запрос фабрике</h1>
+          <p>Посмотрите светильник в 3D и выпустите PDF для фабрики (EN / 中文).</p>
         </div>
-        <button
-          id="lfw-final-save-btn"
-          type="button"
-          className="lf-btn lf-btn--subtle"
-          disabled={saving}
-          onClick={() => void onSaveProject()}
-        >
-          <CheckIcon size={15} /> {saving ? 'Сохраняем…' : 'Сохранить проект'}
-        </button>
       </div>
 
-      {/* Interactive 3D Preview Card */}
-      <div className="lfw-panel lfw-3d-panel">
-        <div className="lfw-3d-toolbar">
-          <div className="lfw-3d-title-wrap">
-            <h2 style={{ margin: 0 }}>Интерактивный 3D-предпросмотр</h2>
-            <span
-              className={`lf-badge ${
-                preview3d.linked ? 'lf-badge--user' : linkedComposition ? 'lf-badge--danger' : 'lf-badge--estimated'
-              }`}
-            >
-              {preview3d.linked && linkedComposition
-                ? `3D-композиция из 3D Studio: ${linkedComposition.name}`
-                : linkedComposition
-                  ? 'Связанная 3D-композиция содержит ошибку · показан оценочный предпросмотр'
-                  : 'Предпросмотр по параметрам проекта · оценочно'}
-            </span>
-          </div>
-
-          <div className="lfw-3d-controls">
-            <div className="lf-segment" role="group" aria-label="Ракурс 3D-камеры">
-              {cameraPresets.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  className="lf-segment-btn"
-                  aria-pressed={cameraPreset === preset.id}
-                  onClick={() => {
-                    setCameraPreset(preset.id);
-                    setCameraTrigger((n) => n + 1);
-                  }}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-            <button
-              id="lfw-open-3d-link"
-              type="button"
-              className="lf-btn lf-btn--sm"
-              disabled={opening3d}
-              onClick={() => void handleOpen3dStudio()}
-            >
-              <LayersIcon size={14} />
-              <span>{opening3d ? 'Открываем…' : 'Редактировать в 3D Studio'}</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="lfw-3d-viewport" id="lfw-stage6-3d-viewport">
+      {/* The picture first: the luminaire as it will look. */}
+      <div className="lfw-showcase">
+        <div className="lfw-3d-viewport lfw-showcase-viewport" id="lfw-stage6-3d-viewport">
           <SceneGuard className="lfw-3d-placeholder">
             <Scene3D
               resolved={preview3d.resolved}
@@ -349,161 +298,128 @@ export function Review3DStage({
               showDimensions={false}
               showRoomPlanes={true}
               captureRef={captureRef}
+              looks={looks}
             />
           </SceneGuard>
         </div>
-
-        <div className="lfw-3d-legend">
-          <span>
-            Элементов в сцене: <strong className="mono">{preview3d.resolved.elements.length}</strong>
-          </span>
-          <span>
-            Потолок:{' '}
-            <strong className="mono">
-              {project.mounting.ceilingFromFloorMm
-                ? `${project.mounting.ceilingFromFloorMm.value} мм`
-                : 'не задан'}
-            </strong>
-          </span>
-          <span>
-            Столешница:{' '}
-            <strong className="mono">
-              {project.mounting.tabletopFromFloorMm
-                ? `${project.mounting.tabletopFromFloorMm.value} мм`
-                : 'не задана'}
-            </strong>
-          </span>
-          <span className="lf-field-hint">Орбита: мышь / 1 палец · Размерные оси и инспектор — в 3D Studio</span>
+        <span
+          className={`lfw-showcase-note ${
+            preview3d.linked ? 'lfw-showcase-note--user' : linkedComposition ? 'lfw-showcase-note--danger' : ''
+          }`}
+        >
+          {preview3d.linked && linkedComposition
+            ? `3D-композиция из 3D Studio: ${linkedComposition.name}`
+            : linkedComposition
+              ? 'Связанная 3D-композиция содержит ошибку · показан оценочный предпросмотр'
+              : 'Предпросмотр по параметрам проекта · оценочно'}
+        </span>
+        <div className="lfw-showcase-dock" role="toolbar" aria-label="Вид 3D">
+          {cameraPresets.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className={`lfw-dock-btn${cameraPreset === preset.id ? ' lfw-dock-btn--active' : ''}`}
+              aria-pressed={cameraPreset === preset.id}
+              onClick={() => {
+                setCameraPreset(preset.id);
+                setCameraTrigger((n) => n + 1);
+              }}
+            >
+              {preset.label}
+            </button>
+          ))}
+          <span className="lfw-dock-sep" aria-hidden="true" />
+          <button
+            id="lfw-open-3d-link"
+            type="button"
+            className="lfw-dock-btn"
+            aria-label="Редактировать в 3D Studio"
+            disabled={opening3d}
+            onClick={() => void handleOpen3dStudio()}
+          >
+            <LayersIcon size={14} />
+            <span>{opening3d ? 'Открываем…' : 'Редактировать в 3D Studio'}</span>
+          </button>
         </div>
-
-        {preview3d.notes.length > 0 && (
-          <div className="lfw-3d-notes">
-            {preview3d.notes.map((note) => (
-              <span key={note} className="lf-field-hint">
-                • {note}
-              </span>
-            ))}
-          </div>
-        )}
       </div>
+      <p className="lfw-showcase-caption">
+        Элементов в сцене: <strong>{preview3d.resolved.elements.length}</strong>
+        <span aria-hidden="true"> · </span>
+        Потолок {project.mounting.ceilingFromFloorMm ? <strong>{project.mounting.ceilingFromFloorMm.value} мм</strong> : 'не задан'}
+        <span aria-hidden="true"> · </span>
+        Стол {project.mounting.tabletopFromFloorMm ? <strong>{project.mounting.tabletopFromFloorMm.value} мм</strong> : 'не задан'}
+      </p>
+      {preview3d.notes.length > 0 && (
+        <details className="lfw-disclosure lfw-showcase-notes">
+          <summary>Что на картинке оценено ({preview3d.notes.length})</summary>
+          <ul>
+            {preview3d.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </details>
+      )}
 
-      {/* Two-column Readiness Audit + Instant RFQ Release */}
-      <div className="lfw-review-grid">
-        {/* Left: Readiness & Provenance Audit */}
-        <div className="lfw-panel">
-          <div className="lfw-stage-head">
+      {/* One card: what is ready, what the factory confirms, one main action. */}
+      <div className="lfw-panel lfw-release">
+        <div className="lfw-release-status">
+          <div className={`lfw-release-state ${audit.canExportPdf ? 'lfw-release-state--ok' : 'lfw-release-state--error'}`}>
+            {audit.canExportPdf ? <CheckIcon size={18} /> : <AlertIcon size={18} />}
             <div>
-              <h2 style={{ margin: 0 }}>Готовность спецификации</h2>
-              <span className="lf-field-hint">
-                {audit.kindLabelRu} · {project.components.length} комп. · Заказ {project.orderQuantity} шт. ({project.currency})
+              <strong>{audit.canExportPdf ? 'Готово к выпуску PDF' : `Исправьте ошибки: ${errorCount}`}</strong>
+              <span>
+                {openCount > 0
+                  ? `${openCount} пунктов уйдут фабрике на подтверждение — они не заменяются выдуманными значениями.`
+                  : 'Ключевые разделы заполнены.'}
               </span>
             </div>
-            <span
-              className={`lf-badge ${
-                audit.canExportPdf ? 'lf-badge--documentation' : 'lf-badge--danger'
-              }`}
-            >
-              {audit.canExportPdf ? 'Готов к выпуску PDF' : `Ошибок: ${audit.validationIssues.length}`}
-            </span>
           </div>
 
-          <div className="lfw-summary-kpis">
-            <div className="lfw-kpi">
-              <strong>{audit.readiness.documentationCount}</strong>
-              <span>По документации</span>
-            </div>
-            <div className="lfw-kpi">
-              <strong>{audit.readiness.userCount}</strong>
-              <span>От пользователя</span>
-            </div>
-            <div className="lfw-kpi">
-              <strong>{audit.readiness.estimatedCount}</strong>
-              <span>Оценочно</span>
-            </div>
-            <div className="lfw-kpi">
-              <strong>{audit.openItems.length}</strong>
-              <span>На подтверждение</span>
-            </div>
-          </div>
-
-          <div className="lfw-status-row">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <ShieldIcon size={15} /> Strict Materials (NO MATERIAL SUBSTITUTIONS)
+          <div className="lfw-release-tags">
+            <span className={`lf-badge ${project.strictMaterials ? 'lf-badge--documentation' : 'lf-badge--unknown'}`}>
+              <ShieldIcon size={13} /> Strict Materials: {project.strictMaterials ? 'ВКЛ' : 'ВЫКЛ'}
             </span>
-            <span
-              className={`lf-badge ${
-                project.strictMaterials ? 'lf-badge--documentation' : 'lf-badge--unknown'
-              }`}
-            >
-              {project.strictMaterials ? 'ВКЛ' : 'ВЫКЛ'}
-            </span>
+            {audit.readiness.hasSolidBrass && <span className="lf-badge lf-badge--brass">Solid Brass</span>}
+            {audit.readiness.hasGenuineLeather && <span className="lf-badge lf-badge--brass">Genuine Leather</span>}
           </div>
-
-          {(audit.readiness.hasSolidBrass || audit.readiness.hasGenuineLeather) && (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {audit.readiness.hasSolidBrass && (
-                <span className="lf-badge lf-badge--brass">Solid Brass — самостоятельный материал</span>
-              )}
-              {audit.readiness.hasGenuineLeather && (
-                <span className="lf-badge lf-badge--brass">Genuine Leather — натуральная кожа</span>
-              )}
-            </div>
-          )}
 
           {audit.validationIssues.length > 0 && (
             <div className="lfw-diag-row lfw-diag-row--error" role="alert">
               <AlertIcon size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-              <div style={{ flex: 1 }}>
-                <strong>Исправьте ошибки перед выпуском PDF</strong>
-                <ul className="lfw-issue-list">
-                  {audit.validationIssues.map((issue, idx) => (
-                    <li key={`${issue.path.join('.')}-${idx}`}>
-                      <span>
-                        {formatIssuePath(issue.path, project)}: {issue.message}
-                      </span>
-                      <button
-                        type="button"
-                        className="lf-btn lf-btn--sm lf-btn--subtle"
-                        onClick={() => onJumpStep(mapIssuePathToStep(issue.path))}
-                      >
-                        Исправить →
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <ul className="lfw-issue-list">
+                {audit.validationIssues.map((issue, idx) => (
+                  <li key={`${issue.path.join('.')}-${idx}`}>
+                    <span>
+                      {formatIssuePath(issue.path, project)}: {issue.message}
+                    </span>
+                    <button
+                      type="button"
+                      className="lf-btn lf-btn--sm lf-btn--subtle"
+                      onClick={() => onJumpStep(mapIssuePathToStep(issue.path))}
+                    >
+                      Исправить
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 
           {audit.mounting.conflictCount > 0 && (
             <div className="lfw-diag-row lfw-diag-row--error" role="alert">
               <AlertIcon size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-              <div style={{ flex: 1 }}>
-                <strong>Конфликт монтажных высот ({audit.mounting.conflictCount})</strong>
-                <p>Проверьте отметки потолка, столешницы и нижних точек на шаге «Монтаж».</p>
-              </div>
-              <button
-                type="button"
-                className="lf-btn lf-btn--sm"
-                onClick={() => onJumpStep('installation')}
-              >
-                К монтажу →
+              <span style={{ flex: 1 }}>Конфликт монтажных высот ({audit.mounting.conflictCount}): проверьте потолок, стол и нижние точки.</span>
+              <button type="button" className="lf-btn lf-btn--sm" onClick={() => onJumpStep('installation')}>
+                К монтажу
               </button>
             </div>
           )}
 
-          <div className="lfw-open-list-wrap">
-            <h3 style={{ margin: '4px 0 8px', fontSize: 13.5 }}>
-              Что уйдёт фабрике на подтверждение ({audit.openItems.length})
-            </h3>
-            {audit.openItems.length === 0 ? (
-              <div className="lfw-diag-row lfw-diag-row--ok">
-                <CheckIcon size={15} />
-                <span>Ключевые разделы заполнены — можно выпускать производственный запрос.</span>
-              </div>
-            ) : (
+          {openCount > 0 && (
+            <details className="lfw-disclosure">
+              <summary>Что уйдёт фабрике на подтверждение ({openCount})</summary>
               <ul className="lfw-open-list">
-                {audit.openItems.slice(0, 8).map((item, idx) => (
+                {audit.openItems.map((item, idx) => (
                   <li key={`${item.category}-${idx}`} className="lfw-open-item">
                     <span>{item.labelRu}</span>
                     <button
@@ -511,28 +427,52 @@ export function Review3DStage({
                       className="lf-btn lf-btn--sm lf-btn--subtle"
                       onClick={() => onJumpStep(item.targetStep)}
                     >
-                      Уточнить →
+                      Уточнить
                     </button>
                   </li>
                 ))}
-                {audit.openItems.length > 8 && (
-                  <li className="lf-field-hint" style={{ paddingTop: 4 }}>
-                    И ещё {audit.openItems.length - 8} пунктов — полный список включён в Detailed RFQ PDF.
-                  </li>
-                )}
               </ul>
-            )}
-          </div>
+            </details>
+          )}
+
+          <p className="lfw-release-provenance">
+            По документации {audit.readiness.documentationCount} · Ваши данные {audit.readiness.userCount} · Оценки{' '}
+            {audit.readiness.estimatedCount}
+          </p>
         </div>
 
-        {/* Right: Instant RFQ PDF & Bilingual Export */}
-        <div className="lfw-panel">
-          <h2 style={{ margin: 0 }}>Выпуск запроса фабрике (EN / 中文)</h2>
-          <p className="lf-field-hint" style={{ margin: 0 }}>
-            Проект автоматически сохраняется перед выпуском PDF или переходом в другой раздел.
-          </p>
+        <div className="lfw-release-action">
+          <div className="lf-segment" role="group" aria-label="Язык документа RFQ">
+            {languageOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="lf-segment-btn"
+                aria-pressed={language === opt.id}
+                onClick={() => setLanguage(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
 
-          <div className="lfw-grid-2">
+          <button
+            id="lfw-generate-pdf-btn"
+            type="button"
+            className="lf-btn lf-btn--primary lfw-release-cta"
+            disabled={!audit.canExportPdf || pdfStatus === 'loading'}
+            onClick={() => void handleGeneratePdf()}
+          >
+            <FilePdfIcon size={16} />
+            <span>
+              {pdfStatus === 'loading'
+                ? 'Формируем PDF A4…'
+                : `Сформировать и скачать ${tier === 'detailed' ? 'Detailed' : 'Quick'} RFQ PDF`}
+            </span>
+          </button>
+
+          <details className="lfw-disclosure">
+            <summary>Параметры документа</summary>
             <div className="lfw-field">
               <span className="lf-label">Формат пакета</span>
               <div className="lf-segment" role="group" aria-label="Уровень документа RFQ">
@@ -552,72 +492,34 @@ export function Review3DStage({
                   aria-pressed={tier === 'detailed'}
                   onClick={() => setTier('detailed')}
                 >
-                  Detailed RFQ
+                  Detailed RFQ (с перечнем деталей)
                 </button>
               </div>
             </div>
-
-            <div className="lfw-field">
-              <span className="lf-label">Язык документа</span>
-              <div className="lf-segment" role="group" aria-label="Язык документа RFQ">
-                {languageOptions.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className="lf-segment-btn"
-                    aria-pressed={language === opt.id}
-                    onClick={() => setLanguage(opt.id)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+            {tier === 'detailed' && (
+              <div className="lfw-field">
+                <label htmlFor="lfw-release-note">Комментарий к версии</label>
+                <input
+                  id="lfw-release-note"
+                  type="text"
+                  maxLength={400}
+                  placeholder="Например: первичный запрос цены и срока"
+                  value={releaseNote}
+                  onChange={(e) => setReleaseNote(e.target.value)}
+                />
               </div>
-            </div>
-          </div>
-
-          {tier === 'detailed' && (
-            <div className="lfw-field">
-              <label htmlFor="lfw-release-note">Комментарий к ревизии (необязательно)</label>
-              <input
-                id="lfw-release-note"
-                type="text"
-                maxLength={400}
-                placeholder="Например: Первичный запрос цены и срока с подтверждением отделки"
-                value={releaseNote}
-                onChange={(e) => setReleaseNote(e.target.value)}
-              />
-            </div>
-          )}
-
-          <div className="lfw-export-actions">
-            <button
-              id="lfw-generate-pdf-btn"
-              type="button"
-              className="lf-btn lf-btn--primary"
-              disabled={!audit.canExportPdf || pdfStatus === 'loading'}
-              onClick={() => void handleGeneratePdf()}
-            >
-              <FilePdfIcon size={15} />
-              <span>
-                {pdfStatus === 'loading'
-                  ? 'Формируем PDF A4…'
-                  : `Сформировать и скачать ${tier === 'detailed' ? 'Detailed' : 'Quick'} RFQ PDF`}
-              </span>
-            </button>
-
+            )}
             <button
               id="lfw-copy-rfq-text-btn"
               type="button"
-              className="lf-btn"
+              className="lf-btn lf-btn--sm"
               disabled={!audit.canExportPdf || textLoading}
               onClick={() => void handleFetchAndCopyText()}
             >
               {copiedText ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-              <span>
-                {textLoading ? 'Загрузка…' : copiedText ? 'Текст скопирован' : 'Скопировать текст RFQ'}
-              </span>
+              <span>{textLoading ? 'Загрузка…' : copiedText ? 'Текст скопирован' : 'Скопировать текст запроса'}</span>
             </button>
-          </div>
+          </details>
 
           {pdfError && (
             <div className="lfw-diag-row lfw-diag-row--error" role="alert">
@@ -632,12 +534,7 @@ export function Review3DStage({
               <div style={{ flex: 1 }}>
                 <strong>PDF сформирован: {pdfFilename}</strong>
                 <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-                  <a
-                    id="lfw-download-pdf-link"
-                    href={pdfUrl}
-                    download={pdfFilename}
-                    className="lf-btn lf-btn--sm"
-                  >
+                  <a id="lfw-download-pdf-link" href={pdfUrl} download={pdfFilename} className="lf-btn lf-btn--sm">
                     <DownloadIcon size={13} /> Скачать снова
                   </a>
                   <button
@@ -653,12 +550,7 @@ export function Review3DStage({
           )}
 
           {showPdfPreview && pdfUrl && (
-            <iframe
-              id="lfw-stage6-pdf-iframe"
-              title="Предпросмотр RFQ PDF"
-              src={pdfUrl}
-              className="lfw-inline-pdf"
-            />
+            <iframe id="lfw-stage6-pdf-iframe" title="Предпросмотр RFQ PDF" src={pdfUrl} className="lfw-inline-pdf" />
           )}
 
           {rfqText && (
@@ -668,30 +560,27 @@ export function Review3DStage({
             </details>
           )}
 
-          <div className="lfw-handoff-links">
-            <span className="lf-label">Открыть проект в рабочих пространствах (в этой же вкладке)</span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <button
-                id="lfw-open-documents-link"
-                type="button"
-                className="lf-btn lf-btn--sm"
-                disabled={navBusy !== null}
-                onClick={() => void handleSafeNavigate(routes.documents(project.id), 'documents')}
-              >
-                <FilePdfIcon size={14} />
-                <span>{navBusy === 'documents' ? 'Сохраняем…' : 'Документы и ревизии'}</span>
-              </button>
-              <button
-                id="lfw-open-quick-rfq-link"
-                type="button"
-                className="lf-btn lf-btn--sm lf-btn--subtle"
-                disabled={navBusy !== null}
-                onClick={() => void handleSafeNavigate(routes.quickRfq(project.id), 'quick-rfq')}
-              >
-                <ExternalLinkIcon size={14} />
-                <span>{navBusy === 'quick-rfq' ? 'Сохраняем…' : 'Быстрый RFQ'}</span>
-              </button>
-            </div>
+          <div className="lfw-release-links">
+            <button
+              id="lfw-open-documents-link"
+              type="button"
+              className="lf-btn lf-btn--sm lf-btn--subtle"
+              disabled={navBusy !== null}
+              onClick={() => void handleSafeNavigate(routes.documents(project.id), 'documents')}
+            >
+              <FilePdfIcon size={14} />
+              <span>{navBusy === 'documents' ? 'Сохраняем…' : 'Документы и ревизии'}</span>
+            </button>
+            <button
+              id="lfw-open-quick-rfq-link"
+              type="button"
+              className="lf-btn lf-btn--sm lf-btn--subtle"
+              disabled={navBusy !== null}
+              onClick={() => void handleSafeNavigate(routes.quickRfq(project.id), 'quick-rfq')}
+            >
+              <ExternalLinkIcon size={14} />
+              <span>{navBusy === 'quick-rfq' ? 'Сохраняем…' : 'Быстрый RFQ'}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -699,13 +588,6 @@ export function Review3DStage({
       <div className="lfw-footer-nav">
         <button type="button" className="lf-btn lf-btn--subtle" onClick={onBack}>
           ← Назад к монтажу
-        </button>
-        <button
-          type="button"
-          className="lf-btn lf-btn--subtle"
-          onClick={() => onJumpStep('upload')}
-        >
-          Вернуться к загрузке
         </button>
       </div>
     </section>
