@@ -40,6 +40,16 @@ import {
   type WizardStepId,
 } from './wizardState';
 
+/** What the number next to each step counts (shown as a tooltip). */
+const stepBadgeMeaning: Record<WizardStepId, string> = {
+  upload: '— фото и чертежей загружено',
+  dimensions: '— размеров заполнено',
+  materials: '— деталей с материалами',
+  lighting: '— параметров света задано',
+  installation: '— заказ',
+  studio3d: '— компонентов в проекте',
+};
+
 export function ConfiguratorWizard() {
   const searchParams = useSearchParams();
   const requestedProjectId = searchParams.get('rfqProject');
@@ -638,7 +648,11 @@ export function ConfiguratorWizard() {
                     {item.index}
                   </span>
                   <span className="lfw-step-title">{item.shortTitle}</span>
-                  {badge && <span className="lfw-step-count">{badge}</span>}
+                  {badge && (
+                    <span className="lfw-step-count" title={`${badge} ${stepBadgeMeaning[item.id]}`}>
+                      {badge}
+                    </span>
+                  )}
                 </button>
               </li>
             );

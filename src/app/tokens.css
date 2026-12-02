@@ -1,0 +1,245 @@
+/* ==========================================================================
+   LIGHT FORGE — Design tokens (single source of truth)
+   Every workspace (shell, configurator, Quick RFQ, search, 3D Studio, documents,
+   settings) reads these variables. Components never hard-code colours, sizes or radii;
+   the dark theme only redefines tokens, so both themes stay at the same level.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* ---------- Type scale (px; body 14) ---------- */
+  --text-xs: 11px;      /* captions, provenance tags, table meta */
+  --text-sm: 12px;      /* secondary UI, hints, badges */
+  --text-md: 13px;      /* dense controls, labels */
+  --text-base: 14px;    /* body, inputs, buttons */
+  --text-lg: 16px;      /* card titles */
+  --text-xl: 18px;      /* section titles */
+  --text-2xl: 22px;     /* page sub-headings */
+  --text-title: clamp(24px, 3vw, 34px);   /* workspace h1 */
+  --text-display: clamp(28px, 4vw, 48px); /* hero / dashboard display (Georgia) */
+  --font-display: Georgia, 'Times New Roman', serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Liberation Sans', sans-serif;
+  --font-mono: 'SF Mono', 'Cascadia Mono', 'Liberation Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
+
+  /* ---------- Spacing (4 px grid) ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ---------- Radii: three steps + pill ---------- */
+  --radius-sm: 8px;     /* controls, chips, inputs */
+  --radius-md: 12px;    /* cards, panels */
+  --radius-lg: 16px;    /* hero, dialogs, sheets */
+  --radius-pill: 999px;
+  --radius-xs: var(--radius-sm); /* legacy alias */
+
+  /* ---------- Surfaces ---------- */
+  --bg-canvas: #f5f4f0;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f9f8f5;
+  --bg-muted: #eeede8;
+  --bg-hover: #f2f1ec;
+  --bg-sheet: #ffffff;        /* printed RFQ sheet: always light paper */
+  --bg-overlay: rgba(19, 15, 11, 0.7);
+
+  /* ---------- Ink ---------- */
+  --ink-primary: #1a2326;
+  --ink-secondary: #4a5a60;
+  --ink-muted: #5b6b71;   /* ≥ 4.5:1 on every light surface */
+  --ink-inverse: #ffffff;
+
+  /* ---------- Accent (primary actions) and brass (selection, key highlights) ---------- */
+  --accent: #244752;
+  --accent-hover: #1b3740;
+  --accent-soft: #eaf1f3;
+  --accent-border: #b8cfd5;
+  --brass: #8c6a2f;
+  --brass-soft: #faf5e8;
+  --brass-border: #e4d4b0;
+
+  /* ---------- Provenance ---------- */
+  --status-user-bg: #eef2f4;
+  --status-user-ink: #27444e;
+  --status-doc-bg: #e7f3ee;
+  --status-doc-ink: #1e5b44;
+  --status-est-bg: #fdf3e1;
+  --status-est-ink: #8a5514;
+  --status-unknown-bg: #f3f2ee;
+  --status-unknown-ink: #5f6a6e;
+  /* 3D Studio names */
+  --status-spec-bg: var(--status-doc-bg);
+  --status-spec-ink: var(--status-doc-ink);
+  --status-unk-bg: var(--status-unknown-bg);
+  --status-unk-ink: var(--status-unknown-ink);
+
+  /* ---------- Feedback ---------- */
+  --danger: #b43c32;
+  --danger-soft: #fdf0ef;
+  --danger-border: #edc8c4;
+  --warning: #8a5510;
+  --warning-soft: #fdf6e7;
+  --warning-border: #ead2a1;
+  --success: #1f684c;
+  --success-soft: #ebf6f0;
+  --success-border: #b8decb;
+
+  /* ---------- Lines and focus ---------- */
+  --border: #dfe2e0;
+  --border-strong: #c6cdcb;
+  --focus-ring: 0 0 0 3px rgba(36, 71, 82, 0.18);
+
+  /* ---------- Elevation ---------- */
+  --shadow-xs: 0 1px 2px rgba(20, 32, 36, 0.04);
+  --shadow-sm: 0 2px 8px rgba(20, 32, 36, 0.05), 0 1px 2px rgba(20, 32, 36, 0.04);
+  --shadow-md: 0 10px 28px rgba(20, 32, 36, 0.08), 0 2px 6px rgba(20, 32, 36, 0.04);
+  --shadow-sheet: 0 12px 32px rgba(24, 38, 42, 0.08), 0 1px 3px rgba(24, 38, 42, 0.06);
+
+  /* ---------- Shell (Atelier) ---------- */
+  --atelier-paper: #faf8f3;
+  --atelier-ink: #26221e;
+  --atelier-edge: #ded8ce;
+  --atelier-muted: #665e54;
+  --atelier-selected: #eee2d0;
+  --atelier-focus: #91632e;
+  --atelier-sidebar: 216px;
+
+  /* ---------- Workspace toolbar (one look for every workspace header) ---------- */
+  --toolbar-bg: var(--bg-surface);
+  --toolbar-ink: var(--ink-primary);
+  --toolbar-muted: var(--ink-secondary);
+  --toolbar-edge: var(--border);
+  --toolbar-control-bg: var(--bg-subtle);
+  --toolbar-control-hover: var(--bg-hover);
+  --toolbar-selected: var(--atelier-selected);
+
+  /* ---------- Hero banner (photo backdrop, dark in both themes) ---------- */
+  --hero-bg: #241a15;
+  --hero-ink: #fff6e7;
+  --hero-muted: #e6d9c9;
+  --hero-edge: #594332;
+  --hero-brass: #e9c48d;
+  --hero-brass-hover: #ffdaa1;
+  --hero-on-brass: #2d1e14;
+
+  /* ---------- 3D viewport ---------- */
+  --scene-bg: #efeee9;
+  --axis-x: #b23a30;
+  --axis-y: #1f6b4e;
+  --axis-z: #22557f;
+
+  /* ---------- Layout and motion ---------- */
+  --topbar-height: 60px;
+  --container-max: 1640px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur-med: 220ms;
+  --studio-motion: cubic-bezier(.22, .75, .25, 1);
+}
+
+/* Dark theme: applied from the saved choice or, by default, from the operating system
+   (the inline script in layout.tsx sets data-theme before first paint). */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg-canvas: #191715;
+  --bg-surface: #24211e;
+  --bg-subtle: #2c2824;
+  --bg-muted: #332e29;
+  --bg-hover: #3c352e;
+  --bg-overlay: rgba(8, 6, 4, 0.78);
+
+  --ink-primary: #f5ede3;
+  --ink-secondary: #ded2c4;
+  --ink-muted: #bfb1a2;
+  --ink-inverse: #25201a;
+
+  --accent: #e4c399;
+  --accent-hover: #f6d9b3;
+  --accent-soft: #3b3128;
+  --accent-border: #7c6852;
+  --brass: #e5c093;
+  --brass-soft: #3a2e23;
+  --brass-border: #785f47;
+
+  --status-user-bg: #28323a;
+  --status-user-ink: #c4d9e3;
+  --status-doc-bg: #23382e;
+  --status-doc-ink: #a4dfc2;
+  --status-est-bg: #3a2e1c;
+  --status-est-ink: #f2cb8f;
+  --status-unknown-bg: #2e2a26;
+  --status-unknown-ink: #c9bdb0;
+
+  --danger: #ffb5aa;
+  --danger-soft: #3a2220;
+  --danger-border: #6e3a33;
+  --warning: #f2cb8f;
+  --warning-soft: #382d1d;
+  --warning-border: #6e5635;
+  --success: #a4dfc2;
+  --success-soft: #23382e;
+  --success-border: #3b6350;
+
+  --border: #514940;
+  --border-strong: #766b5e;
+  --focus-ring: 0 0 0 3px rgba(228, 195, 153, 0.28);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --shadow-sheet: 0 14px 34px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+
+  --atelier-paper: #211e1a;
+  --atelier-ink: #f5ede3;
+  --atelier-edge: #514940;
+  --atelier-muted: #cabcaa;
+  --atelier-selected: #3c3025;
+  --atelier-focus: #e4c399;
+
+  --toolbar-bg: #211e1a;
+  --toolbar-control-bg: #2c2824;
+  --toolbar-control-hover: #3c352e;
+
+  --scene-bg: #1f1c19;
+  --axis-x: #ff9a8f;
+  --axis-y: #86d6ae;
+  --axis-z: #94c1ec;
+}
+
+/* The RFQ sheet is a printed document: it stays light paper in the dark theme. */
+[data-theme='dark'] .lf-sheet {
+  color-scheme: light;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f9f8f5;
+  --bg-muted: #eeede8;
+  --ink-primary: #1a2326;
+  --ink-secondary: #4a5a60;
+  --ink-muted: #536166;
+  --accent: #244752;
+  --border: #dfe2e0;
+  --status-user-bg: #eef2f4;
+  --status-user-ink: #27444e;
+  --status-doc-bg: #e7f3ee;
+  --status-doc-ink: #1e5b44;
+  --status-est-bg: #fdf3e1;
+  --status-est-ink: #8a5514;
+  --status-unknown-bg: #f3f2ee;
+  --status-unknown-ink: #5f6a6e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

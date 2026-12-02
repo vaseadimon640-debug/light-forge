@@ -424,20 +424,37 @@ function EngineeringAxes({ compact }: { compact: boolean }) {
       {/* +X engineering -> +X Three.js */}
       <Line points={[[0, 0, 0], [axisLen, 0, 0]]} color="#c74338" lineWidth={2} />
       <Html zIndexRange={[1, 8]} position={[axisLen + 0.08, 0.03, 0]} center>
-        <span className="lfg-3d-tag" style={{ color: '#c74338' }}>{compact ? '+X' : '+X шир.'}</span>
+        <span className="lfg-3d-tag lfg-3d-tag--axis-x">{compact ? '+X' : '+X шир.'}</span>
       </Html>
       {/* +Y engineering -> -Z Three.js */}
       <Line points={[[0, 0, 0], [0, 0, -axisLen]]} color="#247858" lineWidth={2} />
       <Html zIndexRange={[1, 8]} position={[0, 0.03, -axisLen - 0.1]} center>
-        <span className="lfg-3d-tag" style={{ color: '#247858' }}>{compact ? '+Y' : '+Y глуб.'}</span>
+        <span className="lfg-3d-tag lfg-3d-tag--axis-y">{compact ? '+Y' : '+Y глуб.'}</span>
       </Html>
       {/* +Z engineering -> +Y Three.js */}
       <Line points={[[0, 0, 0], [0, axisLen, 0]]} color="#275c88" lineWidth={2} />
       <Html zIndexRange={[1, 8]} position={[0.04, axisLen + 0.08, 0]} center>
-        <span className="lfg-3d-tag" style={{ color: '#275c88' }}>{compact ? '+Z' : '+Z выс.'}</span>
+        <span className="lfg-3d-tag lfg-3d-tag--axis-z">{compact ? '+Z' : '+Z выс.'}</span>
       </Html>
     </group>
   );
+}
+
+const lightScene = { background: '#efeee9', cell: '#d5d4ce', section: '#b9b8b0' };
+const darkScene = { background: '#1f1c19', cell: '#3a3530', section: '#5a5148' };
+
+/** Scene colours follow the app theme (light / dark / system) and update when it changes. */
+function useSceneTheme() {
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setDark(root.dataset.theme === 'dark');
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
+  return dark ? darkScene : lightScene;
 }
 
 export function Scene3D({
@@ -456,6 +473,7 @@ export function Scene3D({
 }: Scene3DProps) {
   // A lost WebGL context is surfaced as a render error so SceneGuard can offer a restart.
   const [contextLost, setContextLost] = useState(false);
+  const sceneTheme = useSceneTheme();
   if (contextLost) throw new Error('WebGL context lost');
   const layout = useMemo(() => computeVisualLayout(resolved), [resolved]);
   const ceilingY = mmToMeters(layout.displayCeilingMm);
@@ -479,7 +497,7 @@ export function Scene3D({
       }}
       onPointerMissed={() => onSelect(null)}
     >
-      <color attach="background" args={['#efeee9']} />
+      <color attach="background" args={[sceneTheme.background]} />
       <hemisphereLight args={['#ffffff', '#dad7ce', 1.1]} />
       <directionalLight position={[4, 8, 5]} intensity={1.15} castShadow shadow-mapSize={[1024, 1024]} />
       <directionalLight position={[-4, 4, -3]} intensity={0.45} />
@@ -499,10 +517,10 @@ export function Scene3D({
         args={[14, 14]}
         cellSize={0.5}
         cellThickness={0.5}
-        cellColor="#d5d4ce"
+        cellColor={sceneTheme.cell}
         sectionSize={1}
         sectionThickness={1}
-        sectionColor="#b9b8b0"
+        sectionColor={sceneTheme.section}
         fadeDistance={18}
         infiniteGrid
       />

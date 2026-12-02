@@ -25,7 +25,7 @@ import {
   type MaterialConfirmation,
   type QuoteCurrency,
 } from '@/storage/suppliers';
-import { themeKey } from '@/ui/StudioNavigation';
+import { applyThemePreference, readThemePreference, type ThemePreference } from '@/ui/theme';
 import { GeminiAiPanel } from './GeminiAiPanel';
 import {
   factoryStatusMeta,
@@ -101,7 +101,7 @@ export function SettingsWorkspace() {
   const paramRevisionId = searchParams.get('revisionId') ?? '';
 
   const [tab, setTab] = useState<ActiveTab>(initialTab);
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [theme, setTheme] = useState<ThemePreference>('system');
   const [prefs, setPrefs] = useState<StudioPreferences>(defaultStudioPreferences);
   const [saveError, setSaveError] = useState(false);
   const [prefNotice, setPrefNotice] = useState<string | null>(null);
@@ -180,7 +180,7 @@ export function SettingsWorkspace() {
   }, []);
 
   useEffect(() => {
-    setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+    setTheme(readThemePreference());
     const loaded = loadStudioPreferences();
     setPrefs(loaded);
     setDraft((prev) => ({ ...prev, currency: loaded.defaultCurrency }));
@@ -188,15 +188,9 @@ export function SettingsWorkspace() {
     void refreshLocalStores();
   }, [refreshProviders, refreshLocalStores]);
 
-  function selectTheme(next: 'light' | 'dark') {
-    document.documentElement.dataset.theme = next;
+  function selectTheme(next: ThemePreference) {
     setTheme(next);
-    try {
-      localStorage.setItem(themeKey, next);
-      setSaveError(false);
-    } catch {
-      setSaveError(true);
-    }
+    setSaveError(!applyThemePreference(next));
   }
 
   function updatePreferences(
@@ -415,26 +409,21 @@ export function SettingsWorkspace() {
                 <div className="lf-settings-pref-label">
                   <strong>Тема интерфейса</strong>
                   <span className="lf-st-pill lf-st-pill--neutral">
-                    {theme === 'dark' ? 'Тёмная Atelier' : 'Светлая Atelier'}
+                    {theme === 'system' ? 'Как в системе' : theme === 'dark' ? 'Тёмная' : 'Светлая'}
                   </span>
                 </div>
                 <div role="group" aria-label="Тема интерфейса" className="lf-segment">
-                  <button
-                    type="button"
-                    className="lf-segment-btn"
-                    aria-pressed={theme === 'light'}
-                    onClick={() => selectTheme('light')}
-                  >
-                    Светлая
-                  </button>
-                  <button
-                    type="button"
-                    className="lf-segment-btn"
-                    aria-pressed={theme === 'dark'}
-                    onClick={() => selectTheme('dark')}
-                  >
-                    Тёмная
-                  </button>
+                  {([['system', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="lf-segment-btn"
+                      aria-pressed={theme === value}
+                      onClick={() => selectTheme(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
               </div>
 

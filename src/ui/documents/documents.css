@@ -33,7 +33,7 @@
 .lf-docs-header p {
   margin: 6px 0 0;
   color: var(--atelier-muted);
-  font-size: 13.5px;
+  font-size: var(--text-base);
   max-width: 70ch;
   line-height: 1.48;
 }
@@ -61,7 +61,7 @@
 }
 
 .lf-docs-field label {
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   font-weight: 650;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -92,7 +92,7 @@
 
 .lf-docs-audit-title {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 650;
   color: var(--ink-primary);
   display: inline-flex;
@@ -122,7 +122,7 @@
 .lf-docs-kpi {
   background: var(--bg-subtle);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -131,7 +131,7 @@
 }
 
 .lf-docs-kpi-value {
-  font-size: 20px;
+  font-size: var(--text-2xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
@@ -139,11 +139,11 @@
 }
 
 .lf-docs-kpi--doc .lf-docs-kpi-value {
-  color: #1f6b47;
+  color: var(--status-doc-ink);
 }
 
 .lf-docs-kpi--est .lf-docs-kpi-value {
-  color: #9a5d10;
+  color: var(--status-est-ink);
 }
 
 .lf-docs-kpi--unknown .lf-docs-kpi-value {
@@ -151,7 +151,7 @@
 }
 
 .lf-docs-kpi-label {
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   color: var(--atelier-muted);
   line-height: 1.3;
 }
@@ -163,7 +163,7 @@
 
 .lf-docs-checklist-details summary {
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--ink-secondary);
   user-select: none;
@@ -175,7 +175,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 5px 18px;
-  font-size: 12.5px;
+  font-size: var(--text-md);
   color: var(--ink-secondary);
   line-height: 1.4;
 }
@@ -191,7 +191,7 @@
 .lf-docs-composer {
   background: var(--bg-surface);
   border: 1px solid var(--atelier-edge);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -247,10 +247,10 @@
   gap: 10px;
   flex-wrap: wrap;
   padding: 9px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg-surface);
-  font-size: 12.5px;
+  font-size: var(--text-md);
   color: var(--ink-secondary);
 }
 
@@ -262,7 +262,7 @@
 .lf-docs-history {
   background: var(--bg-surface);
   border: 1px solid var(--atelier-edge);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -280,7 +280,7 @@
 
 .lf-docs-history-head h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 650;
   color: var(--ink-primary);
   display: inline-flex;
@@ -299,7 +299,7 @@
 
 .lf-docs-rev-card {
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   padding: 12px;
   background: var(--bg-subtle);
   display: flex;
@@ -334,24 +334,24 @@
   align-items: center;
   justify-content: center;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--ink-inverse);
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .lf-docs-rev-title {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--text-base);
   font-weight: 650;
   color: var(--ink-primary);
   overflow-wrap: anywhere;
 }
 
 .lf-docs-rev-meta {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--atelier-muted);
   display: flex;
   flex-wrap: wrap;
@@ -360,7 +360,7 @@
 
 .lf-docs-rev-note {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--text-md);
   color: var(--ink-secondary);
   background: var(--bg-surface);
   border-left: 2px solid var(--brass);
@@ -382,11 +382,11 @@
 .lf-docs-status-select {
   min-height: 30px;
   padding: 3px 8px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg-surface);
   color: var(--ink-primary);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 550;
 }
 
@@ -399,11 +399,11 @@
 
 .lf-docs-empty {
   border: 1px dashed var(--border);
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   padding: 20px 14px;
   text-align: center;
   color: var(--atelier-muted);
-  font-size: 13px;
+  font-size: var(--text-md);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -412,20 +412,20 @@
 
 .lf-docs-notice {
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--atelier-edge);
   background: var(--atelier-selected);
   color: var(--ink-primary);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 /* Dark Theme Refinements */
 [data-theme='dark'] .lf-docs-kpi--doc .lf-docs-kpi-value {
-  color: #9be0be;
+  color: var(--status-doc-ink);
 }
 
 [data-theme='dark'] .lf-docs-kpi--est .lf-docs-kpi-value {
-  color: #f3c882;
+  color: var(--status-est-ink);
 }
 
 [data-theme='dark'] .lf-docs-rev-card--active {
@@ -435,31 +435,31 @@
 
 [data-theme='dark'] .lf-docs-rev-num {
   background: var(--brass);
-  color: #1f1a15;
+  color: var(--ink-inverse);
 }
 
 [data-theme='dark'] .lf-docs-page .lf-badge--documentation {
-  background: #23382e;
-  color: #a4dfc2;
-  border-color: #3b5c4c;
+  background: var(--status-doc-bg);
+  color: var(--status-doc-ink);
+  border-color: var(--success-border);
 }
 
 [data-theme='dark'] .lf-docs-page .lf-badge--user {
-  background: #2a343b;
-  color: #b7d3df;
-  border-color: #465a66;
+  background: var(--status-user-bg);
+  color: var(--status-user-ink);
+  border-color: var(--border-strong);
 }
 
 [data-theme='dark'] .lf-docs-page .lf-badge--accent {
-  background: #3a3023;
-  color: #f0cea0;
-  border-color: #6b563c;
+  background: var(--brass-soft);
+  color: var(--brass);
+  border-color: var(--brass-border);
 }
 
 [data-theme='dark'] .lf-docs-page .lf-badge--estimated {
-  background: #3d3121;
-  color: #f2cb8f;
-  border-color: #6e5635;
+  background: var(--status-est-bg);
+  color: var(--status-est-ink);
+  border-color: var(--warning-border);
 }
 
 [data-theme='dark'] .lf-docs-page .lf-badge--unknown {

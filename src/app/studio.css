@@ -1,73 +1,60 @@
-:root {
-  --studio-charcoal: #201c19;
-  --studio-cream: #fff6e7;
-  --studio-brass: #e9c48d;
-  --studio-line: #54483b;
-  --studio-motion: cubic-bezier(.22, .75, .25, 1);
-}
+/* ==========================================================================
+   Workspace toolbar — one look for every workspace header (Quick RFQ, search,
+   3D Studio, documents). Colours come from tokens.css (--toolbar-*), so the
+   header matches the configurator and the shell in both themes.
+   ========================================================================== */
 
 .lf-topbar.lf-studio-topbar,
 .lfg-topbar.lf-studio-topbar {
-  background: var(--studio-charcoal);
-  color: var(--studio-cream);
-  border-bottom-color: var(--studio-line);
-  box-shadow: 0 5px 20px #18120b1c;
+  background: var(--toolbar-bg);
+  color: var(--toolbar-ink);
+  border-bottom: 1px solid var(--toolbar-edge);
+  box-shadow: none;
 }
 
-.lf-studio-topbar .lf-brand-title,
-.lf-studio-topbar .lfg-brand-title {
-  color: var(--studio-cream);
-}
-
-.lf-studio-topbar .lf-brand-mark,
-.lf-studio-topbar .lfg-brand-mark {
-  background: #3b2c20;
-  border: 1px solid #705439;
-  color: var(--studio-brass);
-}
+.lf-studio-topbar :is(.lf-brand, .lfg-brand-wrap) { display: none; } /* the shell already shows the brand */
 
 .lf-studio-topbar .lf-status-pill {
-  color: #ded2c1;
-  background: #2c2621;
-  border-color: var(--studio-line);
+  color: var(--toolbar-muted);
+  background: var(--toolbar-control-bg);
+  border-color: var(--toolbar-edge);
 }
 
-.lf-studio-topbar .lf-status-dot--ok { background: #90c6a3; }
-.lf-studio-topbar .lf-divider-v { background: var(--studio-line); }
+.lf-studio-topbar .lf-status-dot--ok { background: var(--success); }
+.lf-studio-topbar .lf-divider-v { background: var(--toolbar-edge); }
 
 .lf-studio-topbar .lf-topbar-actions > .lf-btn,
 .lf-studio-topbar .lfg-actions > .lfg-btn,
 .lf-studio-topbar .lf-segment {
-  background: #2e2722;
-  border-color: var(--studio-line);
-  color: var(--studio-cream);
+  background: var(--toolbar-control-bg);
+  border-color: var(--toolbar-edge);
+  color: var(--toolbar-ink);
 }
 
 .lf-studio-topbar .lf-topbar-actions > .lf-btn:hover:not(:disabled),
 .lf-studio-topbar .lfg-actions > .lfg-btn:hover:not(:disabled) {
-  background: #43362b;
-  border-color: #866b50;
+  background: var(--toolbar-control-hover);
+  border-color: var(--border-strong);
 }
 
 .lf-studio-topbar .lfg-actions > :is(.lfg-btn--primary, .lfg-btn--brass),
 .lf-studio-topbar .lf-topbar-actions > .lf-btn--brass {
-  color: var(--studio-brass);
-  border-color: #866b50;
+  color: var(--brass);
+  border-color: var(--brass-border);
 }
 
-.lf-studio-topbar .lf-segment-btn { color: #ded2c1; }
+.lf-studio-topbar .lf-segment-btn { color: var(--toolbar-muted); }
 .lf-studio-topbar .lf-segment-btn[aria-pressed='true'] {
-  background: #59432e;
-  border-color: #886644;
-  color: var(--studio-cream);
+  background: var(--toolbar-selected);
+  border-color: var(--brass-border);
+  color: var(--toolbar-ink);
 }
 
 .lf-studio-topbar :is(button, a):focus-visible,
-.lf-studio-banner button:focus-visible {
-  outline: 2px solid var(--studio-brass);
+.lf-studio-banner :is(button, a):focus-visible {
+  outline: 2px solid var(--atelier-focus);
   outline-offset: 3px;
 }
-
 .lf-studio-intro {
   width: 100%;
   max-width: var(--container-max);
@@ -86,10 +73,10 @@
   overflow: hidden;
   min-height: 180px;
   padding: clamp(20px, 3vw, 38px);
-  border: 1px solid #594332;
-  border-radius: 17px;
-  background: #241a15;
-  color: var(--studio-cream);
+  border: 1px solid var(--hero-edge);
+  border-radius: var(--radius-lg);
+  background: var(--hero-bg);
+  color: var(--hero-ink);
   text-align: left;
   box-shadow: 0 14px 32px #24170c20;
 }
@@ -107,9 +94,9 @@
 .lf-studio-banner h1 {
   max-width: 24ch;
   margin: 0;
-  color: var(--studio-cream);
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(28px, 4.1vw, 52px);
+  color: var(--hero-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-display);
   font-weight: 400;
   line-height: 1.04;
   letter-spacing: -.044em;
@@ -119,8 +106,8 @@
 .lf-studio-banner p {
   max-width: 46ch;
   margin: 0;
-  color: #e6d9c9;
-  font-size: 14px;
+  color: var(--hero-muted);
+  font-size: var(--text-base);
   line-height: 1.48;
 }
 
@@ -133,21 +120,21 @@
 
 .lf-studio-banner .lf-btn { min-height: 42px; }
 .lf-studio-banner .lf-studio-banner-primary {
-  background: var(--studio-brass);
-  border-color: var(--studio-brass);
-  color: #2d1e14;
+  background: var(--hero-brass);
+  border-color: var(--hero-brass);
+  color: var(--hero-on-brass);
   font-weight: 650;
 }
 
 .lf-studio-banner .lf-studio-banner-primary:hover {
-  background: #ffdaa1;
-  border-color: #ffdaa1;
+  background: var(--hero-brass-hover);
+  border-color: var(--hero-brass-hover);
 }
 
 .lf-studio-banner .lf-studio-banner-secondary {
   background: #2a211bcc;
   border-color: #a58a6d;
-  color: var(--studio-cream);
+  color: var(--hero-ink);
 }
 
 .lf-studio-banner .lf-studio-banner-secondary:hover { background: #4a392a; }
@@ -159,7 +146,7 @@
   border-radius: 4px;
   background: #241a15da;
   color: #f6e1c6;
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 
 .lf-studio-banner.lf-studio-banner--search {
@@ -168,22 +155,22 @@
   text-align: left;
 }
 
-.lf-studio-banner--search h1 { font-size: clamp(28px, 4.1vw, 44px); }
+.lf-studio-banner--search h1 { font-size: var(--text-display); }
 .lf-studio-banner--search p { max-width: 44ch; }
 
 .vs-shell .vs-studio-card,
 .lf-main .lf-preview-card,
 .lfg-root .lfg-viewport-pane {
-  border-color: #d8d1c6;
-  box-shadow: 0 8px 26px #2e211111, 0 1px 3px #2e21110b;
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
 .vs-shell .vs-dropzone {
-  background: radial-gradient(ellipse at 50% 0%, #fbf3e5, transparent 80%), var(--bg-subtle);
-  border-color: #bfaa8e;
+  background: radial-gradient(ellipse at 50% 0%, var(--brass-soft), transparent 80%), var(--bg-subtle);
+  border-color: var(--brass-border);
 }
 
-.vs-shell .vs-dropzone-icon { color: #825c31; }
+.vs-shell .vs-dropzone-icon { color: var(--brass); }
 
 @keyframes lf-studio-enter {
   from { opacity: 0; translate: 0 8px; }
@@ -218,7 +205,7 @@
       linear-gradient(90deg, #201713f5 4%, #201713df 53%, #2017134d 100%),
       url('/studio-light.webp') 62% 47% / cover;
   }
-  .lf-studio-banner { border-radius: 14px; }
+  .lf-studio-banner { border-radius: var(--radius-md); }
   .lf-studio-banner-actions { margin-top: 4px; }
 }
 

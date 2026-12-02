@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { openProjectStore } from '@/storage/projects';
 import { BrandMarkIcon, ColumnsIcon, EditIcon, FilePdfIcon, FolderIcon, LayersIcon, PlusIcon, SearchIcon, SlidersIcon, SparkIcon } from './icons';
 import { routes } from './routes';
+import { watchSystemTheme } from './theme';
 
 const sections = [
   { label: 'Рабочий стол', href: routes.dashboard, Icon: SparkIcon },
@@ -18,13 +19,16 @@ const sections = [
   { label: 'Настройки', href: '/settings', Icon: SlidersIcon },
 ];
 
-export const themeKey = 'light-forge-theme';
+export { themeKey } from './theme';
 
 export function StudioNavigation({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [recent, setRecent] = useState<{ id: string; name: string }>();
+
+  // Follow the operating system theme while the preference is "system".
+  useEffect(() => watchSystemTheme(), []);
 
   useEffect(() => {
     try { setCollapsed(localStorage.getItem('light-forge-sidebar') === 'collapsed'); } catch {}
