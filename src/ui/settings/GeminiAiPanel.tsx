@@ -5,6 +5,7 @@ import {
   geminiStatusResponseSchema,
   geminiTestResponseSchema,
   type GeminiStatusResponse,
+  AI_CONSENT_HEADER,
 } from '@/ai/gemini-contract';
 import {
   defaultStudioPreferences,
@@ -81,7 +82,7 @@ export function GeminiAiPanel() {
       const res = await fetch('/api/ai/gemini/test', {
         method: 'POST',
         cache: 'no-store',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', [AI_CONSENT_HEADER]: '1' },
         body: JSON.stringify({ model: prefs.preferredGeminiModel || undefined }),
       });
       const raw = await res.json();

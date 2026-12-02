@@ -926,12 +926,12 @@ export function buildUnconfirmedChecklist(result: SearchResult, selectedSku?: st
   if (variants.length === 0) {
     items.push('Габаритные размеры (мм) и чертёж корпуса отсутствуют в записи — запросить у фабрики.');
   } else if (!chosenVariant) {
-    items.push('Артикул (SKU) ещё не выбран — выберите вариант перед переносом в Quick RFQ или уточните габариты в форме.');
+    items.push('Артикул (SKU) ещё не выбран — выберите вариант перед переносом в проект или уточните габариты в конфигураторе.');
   }
 
   const specs = readResultSpecifications(result);
   if (specs?.finishes && specs.finishes.length > 0) {
-    items.push('Конкретная отделка, цвет и согласование образцов материалов фиксируются отдельно в Quick RFQ (Strict Materials).');
+    items.push('Конкретная отделка, цвет и согласование образцов материалов фиксируются отдельно в проекте (Strict Materials).');
   } else {
     items.push('Основа материала, отделка и цвет не подтверждены — заполнить и согласовать отдельно в RFQ.');
   }

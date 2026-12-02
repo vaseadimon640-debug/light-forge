@@ -44,6 +44,7 @@ export function ConfiguratorWizard() {
   const searchParams = useSearchParams();
   const requestedProjectId = searchParams.get('rfqProject');
   const requestedNew = searchParams.get('new') === '1';
+  const requestedExample = searchParams.get('example');
 
   const [history, setHistory] = useState(() => createWizardHistory(newProject()));
   // Session pool of original photo bytes; undo/redo never prunes it (see originalsForProject).
@@ -217,6 +218,11 @@ export function ConfiguratorWizard() {
           setLoadNotice('Не удалось прочитать проект из хранилища браузера — открыт новый черновик.');
           resetSession({ project: newProject(), originals: {}, drawings: [] });
         }
+      } else if (requestedExample === 'myline') {
+        // ?example=myline opens the MYLINE reference project as a new, autosaved project.
+        resetSession({ project: createMyline(), originals: {}, drawings: [] });
+        dirtyRef.current = true;
+        setStep('dimensions');
       } else if (requestedNew && baseUpdatedAtRef.current !== undefined) {
         // Switching from a stored project to ?new=1 on the same page starts a clean draft.
         resetSession({ project: newProject(), originals: {}, drawings: [] });
@@ -227,7 +233,7 @@ export function ConfiguratorWizard() {
     return () => {
       active = false;
     };
-  }, [requestedNew, requestedProjectId, resetSession]);
+  }, [requestedExample, requestedNew, requestedProjectId, resetSession]);
 
   const persistSnapshot = useCallback(async (target: ProjectSnapshot, targetDrawings?: AttachedDrawing[], updateUrl = true): Promise<boolean> => {
     const valid = projectSchema.safeParse(target.project);
@@ -269,6 +275,7 @@ export function ConfiguratorWizard() {
         const url = new URL(window.location.href);
         if (updateUrl && url.pathname === '/configure' && url.searchParams.get('rfqProject') !== saved.project.id) {
           url.searchParams.delete('new');
+          url.searchParams.delete('example');
           url.searchParams.set('rfqProject', saved.project.id);
           window.history.replaceState(window.history.state, '', `${url.pathname}?${url.searchParams.toString()}`);
         }

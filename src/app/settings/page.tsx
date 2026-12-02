@@ -1,5 +1,8 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { SettingsWorkspace } from '@/ui/settings/SettingsWorkspace';
+
+export const metadata: Metadata = { title: 'Настройки и поставщики' };
 
 export default function SettingsPage() {
   return (

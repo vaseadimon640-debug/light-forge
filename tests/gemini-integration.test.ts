@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import sharp from 'sharp';
 import {
+  AI_CONSENT_HEADER,
   geminiDrawingAnalysisSchema,
   geminiPhotoAnalysisSchema,
   geminiStatusResponseSchema,
@@ -428,10 +429,11 @@ test('Gemini HTTP route handlers enforce no-store, CSRF cross-site guard, and co
   );
   assert.equal(crossTest.status, 403);
 
+  const consent = { [AI_CONSENT_HEADER]: '1' };
   const wrongMimePhoto = await postAnalyzePhotoRoute(
     new Request('http://localhost/api/ai/gemini/analyze-photo', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...consent },
       body: '{}',
     }),
   );
@@ -440,11 +442,58 @@ test('Gemini HTTP route handlers enforce no-store, CSRF cross-site guard, and co
   const wrongMimeDrawing = await postAnalyzeDrawingRoute(
     new Request('http://localhost/api/ai/gemini/analyze-drawing', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...consent },
       body: '{}',
     }),
   );
   assert.equal(wrongMimeDrawing.status, 415);
+});
+
+test('no request reaches Gemini without the explicit consent header sent by a user action', async () => {
+  const form = new FormData();
+  form.set('file', new File([new Uint8Array([1, 2, 3])], 'photo.jpg', { type: 'image/jpeg' }));
+  for (const [route, url] of [
+    [postAnalyzePhotoRoute, 'http://localhost/api/ai/gemini/analyze-photo'],
+    [postAnalyzeDrawingRoute, 'http://localhost/api/ai/gemini/analyze-drawing'],
+    [postTestRoute, 'http://localhost/api/ai/gemini/test'],
+  ] as const) {
+    const response = await route(new Request(url, { method: 'POST', body: form }));
+    assert.equal(response.status, 428, `${url} refuses requests without consent`);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  }
+  const oversized = await postTestRoute(new Request('http://localhost/api/ai/gemini/test', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', [AI_CONSENT_HEADER]: '1' },
+    body: JSON.stringify({ model: 'x'.repeat(10_000) }),
+  }));
+  assert.equal(oversized.status, 413, 'the connection test caps its request body');
+});
+
+test('search traits use the shared Gemini quota, busy lock and cache', async () => {
+  let calls = 0;
+  const service = createGeminiService({
+    getEnv: () => ({ GEMINI_API_KEY: 'test-key-123456', LIGHT_FORGE_GEMINI_DAILY_LIMIT: '2' }),
+    createAdapter: (): GeminiSdkAdapter => ({
+      async listModels() {
+        return [{ name: 'models/gemini-3.6-flash', supportedActions: ['generateContent'] }];
+      },
+      async generateJson() {
+        calls += 1;
+        return JSON.stringify({ traits: ['ring', 'leather strap'] });
+      },
+    }),
+  });
+  const photo = await createRealPhotoBytes();
+  const file = { name: 'a.jpg', mimeType: 'image/jpeg', bytes: photo };
+  assert.deepEqual(await service.describeSearchTraits(file), ['ring', 'leather strap']);
+  assert.deepEqual(await service.describeSearchTraits(file), ['ring', 'leather strap'], 'cached');
+  assert.equal(calls, 1);
+  assert.equal(service.getStatus().requestsToday, 1, 'search counts against the same daily quota as analysis');
+  await service.analyzePhoto(file).catch(() => undefined);
+  await assert.rejects(
+    service.describeSearchTraits({ ...file, bytes: new Uint8Array([...photo, 0]) }),
+    (error: unknown) => error instanceof GeminiServiceError && error.code === 'daily_limit_reached',
+  );
 });
 
 test('Phase 2 prioritizes gemini-3.8-flash, extracts PDF text snippets, preserves page provenance, separates suspensionDrop, and flags dimension conflicts', async () => {

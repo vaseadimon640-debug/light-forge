@@ -323,7 +323,7 @@ export function ProductDetailView({
               )}
 
               <p className="vs-detail-media-note">
-                При создании Quick RFQ все загруженные оригиналы ({photos.length}) сохранятся без изменений, основное фото пойдёт первым в PDF.
+                При создании проекта все загруженные оригиналы ({photos.length}) сохранятся без изменений, основное фото пойдёт первым в PDF.
               </p>
             </div>
           )}
@@ -366,7 +366,7 @@ export function ProductDetailView({
                 <LayersIcon size={15} />
                 <span>
                   {creatingRfq
-                    ? 'Открываем Quick RFQ…'
+                    ? 'Создаём проект…'
                     : activeVariant
                       ? `Создать запрос фабрике (${activeVariant.sku})`
                       : 'Создать запрос фабрике'}
@@ -590,7 +590,7 @@ export function ProductDetailView({
                 </table>
               </div>
               <p className="vs-detail-footnote">
-                В техпаспорте направление света, мощность и поток приведены по ширине кольца без привязки к SKU — укажите нужное направление в Quick RFQ.
+                В техпаспорте направление света, мощность и поток приведены по ширине кольца без привязки к SKU — укажите нужное направление в конфигураторе.
               </p>
             </div>
           )}
@@ -600,7 +600,7 @@ export function ProductDetailView({
             <div className="vs-detail-panel-head">
               <h3 className="vs-detail-h3">
                 <AlertIcon size={15} />
-                <span>Требует подтверждения в Quick RFQ</span>
+                <span>Требует подтверждения в проекте</span>
               </h3>
             </div>
             <ul className="vs-detail-checklist">

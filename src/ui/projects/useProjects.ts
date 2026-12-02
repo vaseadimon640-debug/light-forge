@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Project } from '@/domain/project';
 import { openProjectStore } from '@/storage/projects';
+import { routes } from '@/ui/routes';
 
+/** Opening a project always leads to the main editor (the configurator). */
 export function projectHref(project: Project) {
-  return '/?rfqProject=' + encodeURIComponent(project.id);
+  return routes.editProject(project.id);
 }
 
 export function useProjects() {

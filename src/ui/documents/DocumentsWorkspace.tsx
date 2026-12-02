@@ -13,7 +13,6 @@ import { buildQuickRfq, localize, RfqConflict, type QuickRfq, type RfqLanguage }
 import { openCompositionStore, type SavedComposition } from '@/storage/compositions';
 import {
   computeDocumentFingerprint,
-  computeRevisionContentKey,
   openDocumentStore,
   type DocumentRevisionMeta,
   type DocumentStatus,
@@ -39,13 +38,13 @@ import {
   formatIssuePath,
   languageOptions,
   orderedPhotos,
-  requestDetailedRfqPdf,
   requestDetailedRfqText,
-  requestQuickRfqPdf,
   requestQuickRfqText,
   validateProject,
   type RfqApiError,
 } from '../quick-rfq/helpers';
+import { routes } from '../routes';
+import { issueRfqDocument } from './issueRfqDocument';
 import './documents.css';
 
 const SAMPLE_PROJECT_ID = '__sample_myline__';
@@ -407,74 +406,31 @@ export function DocumentsWorkspace() {
     setNotice('');
 
     try {
-      // The number is reserved atomically before rendering; another tab can no longer issue the same
-      // number for different content, and EN / 中文 copies of the same content share one revision.
-      const issuedAt = new Date().toISOString();
-      const reserveStore = await openDocumentStore();
-      let revNumber: number;
-      try {
-        revNumber = await reserveStore.reserveRevision(
-          snapshot.project.id,
-          computeRevisionContentKey(snapshot.project, attachedComposition, tier),
-        );
-      } finally {
-        reserveStore.close();
-      }
-      const result =
-        tier === 'detailed'
-          ? await requestDetailedRfqPdf(
-              snapshot,
-              language,
-              {
-                composition: attachedComposition,
-                revision: revNumber,
-                issuedAt,
-                releaseNote,
-              },
-              controller.signal,
-            )
-          : await requestQuickRfqPdf(snapshot, language, attachedComposition, controller.signal);
-
+      // Same pipeline as the configurator: atomic revision, PDF with that number, history record.
+      const result = await issueRfqDocument({
+        snapshot,
+        composition: attachedComposition,
+        tier,
+        language,
+        releaseNote,
+        unknownCount: readiness.unknownItems.length,
+        signal: controller.signal,
+      });
       if (controller.signal.aborted) return;
-
-      const store = await openDocumentStore();
-      let savedId: string | null = null;
-      let savedRev = revNumber;
-      try {
-        const saved = await store.saveRevision({
-          projectId: snapshot.project.id,
-          projectName: snapshot.project.name,
-          projectCode: snapshot.project.code,
-          tier,
-          language,
-          // Same status as a PDF issued from the configurator: an issued document is ready to send.
-          status: 'ready',
-          fingerprint: currentFingerprint,
-          compositionId: attachedComposition?.id,
-          compositionName: attachedComposition?.name,
-          photoCount: snapshot.project.photos.length,
-          unknownCount: readiness.unknownItems.length,
-          pdfFilename: result.filename,
-          pdfBlob: result.blob,
-          note: releaseNote,
-          revision: revNumber,
-        });
-        savedId = saved.id;
-        savedRev = saved.revision;
-      } finally {
-        store.close();
-      }
 
       const objectUrl = URL.createObjectURL(result.blob);
       replacePdfUrl(objectUrl);
       setPdfFilename(result.filename);
+      const versionLabel = result.revision ? `Версия v${result.revision}` : 'Без номера версии';
       setPdfBannerLabel(
-        `Версия v${savedRev} · ${tier === 'detailed' ? 'Detailed RFQ' : 'Quick RFQ'} (${language.toUpperCase()}) · ${formatBytes(result.blob.size)}`,
+        `${versionLabel} · ${tier === 'detailed' ? 'Detailed RFQ' : 'Quick RFQ'} (${language.toUpperCase()}) · ${formatBytes(result.blob.size)}`,
       );
       setPdfStatus('ready');
-      setActiveRevisionId(savedId);
+      setActiveRevisionId(result.revisionId ?? null);
       setReleaseNote('');
-      setNotice(`Сформирован и сохранён подлинный PDF — версия v${savedRev} (${result.filename}).`);
+      setNotice(result.historySaved
+        ? `Сформирован и сохранён подлинный PDF — версия v${result.revision} (${result.filename}).`
+        : `PDF сформирован (${result.filename}), но история версий этого браузера недоступна — версия не записана.`);
       await refreshRevisions(snapshot.project.id, historyScope);
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -493,10 +449,8 @@ export function DocumentsWorkspace() {
   }, [
     attachedComposition,
     canGenerate,
-    currentFingerprint,
     historyScope,
     language,
-    nextRevisionNum,
     previewModel.conflict,
     readiness.unknownItems.length,
     refreshRevisions,
@@ -619,9 +573,7 @@ export function DocumentsWorkspace() {
   }, [apiText]);
 
   const ordered = orderedPhotos(snapshot.project);
-  const projectLinkSuffix = !isSampleFallback
-    ? `?rfqProject=${encodeURIComponent(snapshot.project.id)}`
-    : '';
+  const linkedProjectId = isSampleFallback ? undefined : snapshot.project.id;
 
   return (
     <main className="lf-docs-page">
@@ -635,15 +587,15 @@ export function DocumentsWorkspace() {
           </p>
         </div>
         <div className="lf-docs-header-actions">
-          <a className="lf-btn" href={`/${projectLinkSuffix}`}>
-            <FilePdfIcon size={14} />
-            Quick RFQ
-          </a>
-          <a className="lf-btn lf-btn--subtle" href={`/configure${projectLinkSuffix}`}>
+          <a className="lf-btn" href={linkedProjectId ? routes.editProject(linkedProjectId) : routes.newProject}>
             <EditIcon size={14} />
             Конфигуратор
           </a>
-          <a className="lf-btn lf-btn--subtle" href={`/geometry${projectLinkSuffix}`}>
+          <a className="lf-btn lf-btn--subtle" href={routes.quickRfq(linkedProjectId)}>
+            <FilePdfIcon size={14} />
+            Быстрый RFQ
+          </a>
+          <a className="lf-btn lf-btn--subtle" href={routes.studio3d(linkedProjectId)}>
             <LayersIcon size={14} />
             3D Studio
           </a>

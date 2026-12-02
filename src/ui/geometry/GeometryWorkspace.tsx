@@ -37,6 +37,7 @@ import {
 } from './helpers';
 import { LevelsSummaryTab } from './LevelsSummaryTab';
 import type { SelectionTarget } from './Scene3D';
+import { routes } from '../routes';
 import { SceneGuard } from './SceneGuard';
 import { SceneOutliner } from './SceneOutliner';
 import './geometry.css';
@@ -426,7 +427,7 @@ export function GeometryWorkspace() {
       } finally {
         store.close();
       }
-      window.location.assign(`/documents?rfqProject=${encodeURIComponent(composition.projectId)}`);
+      window.location.assign(routes.documents(composition.projectId));
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Не удалось сохранить 3D-композицию');
     }

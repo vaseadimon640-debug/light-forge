@@ -299,6 +299,38 @@ test('wizard reliability: id in URL survives reload, last edit survives leaving,
   }
 });
 
+test('one editor: dashboard, library and examples open the configurator in the same tab', async () => {
+  const context = await newContext(desktop);
+  try {
+    const page = await context.newPage();
+    const errors = watchErrors(page);
+
+    // The MYLINE example from the dashboard opens in the configurator and becomes a saved project.
+    await page.goto('/dashboard');
+    await page.getByRole('link', { name: 'MYLINE · пример запроса' }).click();
+    await page.waitForURL(/\/configure\?rfqProject=/, { timeout: 15_000 });
+    assert.equal(context.pages().length, 1, 'no new tab was opened');
+    await page.getByText('Сохранено', { exact: true }).first().waitFor({ timeout: 15_000 });
+    const projectId = new URL(page.url()).searchParams.get('rfqProject');
+
+    // “Открыть” in the library leads to the same editor.
+    await page.goto('/projects');
+    await page.getByRole('link', { name: 'Открыть', exact: true }).first().click();
+    await page.waitForURL(new RegExp(`/configure\\?rfqProject=${projectId}`));
+    await page.getByText('Сохранено', { exact: true }).first().waitFor({ timeout: 15_000 });
+
+    // “Новый проект” starts an empty draft in the configurator.
+    await page.goto('/dashboard');
+    await page.locator('main').getByRole('link', { name: 'Новый проект' }).click();
+    await page.waitForURL(/\/configure\?new=1/);
+    await page.getByRole('heading', { name: 'Начните с фотографии светильника' }).waitFor();
+    assert.equal(context.pages().length, 1, 'still one tab');
+    assert.deepEqual(errors, [], 'console is clean');
+  } finally {
+    await context.close();
+  }
+});
+
 test('MYLINE on a 375 px phone: wizard fits the screen and the 3D preview renders', async () => {
   const context = await newContext(phone, true);
   try {

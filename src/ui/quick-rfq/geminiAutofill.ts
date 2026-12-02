@@ -6,6 +6,7 @@ import {
   type GeminiDrawingAnalysis,
   type GeminiErrorCode,
   type GeminiPhotoAnalysis,
+  AI_CONSENT_HEADER,
 } from '../../ai/gemini-contract.ts';
 import {
   dimensions,
@@ -80,6 +81,7 @@ export async function requestGeminiPhotoAnalysis(
   try {
     res = await fetch('/api/ai/gemini/analyze-photo', {
       method: 'POST',
+      headers: { [AI_CONSENT_HEADER]: '1' },
       body: form,
       signal: opts.signal,
     });
@@ -145,6 +147,7 @@ export async function requestGeminiDrawingAnalysis(
   try {
     res = await fetch('/api/ai/gemini/analyze-drawing', {
       method: 'POST',
+      headers: { [AI_CONSENT_HEADER]: '1' },
       body: form,
       signal: opts.signal,
     });

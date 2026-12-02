@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { openProjectStore } from '@/storage/projects';
+import { routes } from '@/ui/routes';
 import {
   canonicalSource,
   catalogueSearch,
@@ -936,10 +937,11 @@ export function VisualSearch() {
         store.close();
       }
       window.dispatchEvent(new Event('light-forge-project-saved'));
-      window.location.assign(`/?rfqProject=${encodeURIComponent(snapshot.project.id)}`);
+      // The new project opens in the main editor (configurator), the same place every project opens.
+      window.location.assign(routes.editProject(snapshot.project.id));
     } catch {
       setCreatingRfqId(null);
-      showNotice('Не удалось создать проект Quick RFQ.');
+      showNotice('Не удалось создать проект.');
     }
   }
 
@@ -1026,7 +1028,7 @@ export function VisualSearch() {
                   Поиск светильника по фотографии
                 </h1>
                 <p className="vs-hero-sub">
-                  Загрузите или вставьте фото, поверните и выделите светильник — найдите официальную карточку, аналоги и техпаспорт для Quick RFQ.
+                  Загрузите или вставьте фото, поверните и выделите светильник — найдите официальную карточку, аналоги и техпаспорт для проекта и RFQ.
                 </p>
               </header>
 

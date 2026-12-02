@@ -653,7 +653,7 @@ export function PhotoCropStage({
                 </span>
               </span>
               <span className="vs-filmstrip-note">
-                Поиск выполняется по основному фото · все оригиналы переносятся в Quick RFQ
+                Поиск выполняется по основному фото · все оригиналы переносятся в проект
               </span>
             </div>
 

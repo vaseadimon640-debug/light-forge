@@ -8,12 +8,7 @@ import type { Composition } from '@/geometry/schema';
 import type { RfqTier } from '@/rfq/detailed';
 import type { RfqLanguage } from '@/rfq/quick';
 import { openCompositionStore } from '@/storage/compositions';
-import {
-  computeDocumentFingerprint,
-  computeRevisionContentKey,
-  openDocumentStore,
-  RevisionLimitReached,
-} from '@/storage/documents';
+import { issueRfqDocument } from '../documents/issueRfqDocument';
 import type { ProjectSnapshot } from '@/storage/projects';
 import {
   AlertIcon,
@@ -32,12 +27,11 @@ import {
 } from '../geometry/helpers';
 import type { SelectionTarget } from '../geometry/Scene3D';
 import { SceneGuard } from '../geometry/SceneGuard';
+import { routes } from '../routes';
 import {
   formatIssuePath,
   languageOptions,
-  requestDetailedRfqPdf,
   requestDetailedRfqText,
-  requestQuickRfqPdf,
   requestQuickRfqText,
 } from '../quick-rfq/helpers';
 import {
@@ -203,7 +197,7 @@ export function Review3DStage({
           // Non-fatal: still navigate to 3D Studio
         }
       }
-      router.push(`/geometry?rfqProject=${encodeURIComponent(project.id)}`);
+      router.push(routes.studio3d(project.id));
     } finally {
       setOpening3d(false);
     }
@@ -218,70 +212,15 @@ export function Review3DStage({
         setPdfError(saveFailedMessage);
         return;
       }
-      let blob: Blob;
-      let filename: string;
-      let revisionNum: number | undefined;
-      const issuedAt = new Date().toISOString();
-
-      // Reserve the number atomically before rendering, so the PDF and the history agree. If the
-      // history store is unavailable the PDF is issued without a number rather than as a false “v1”.
-      try {
-        const docStore = await openDocumentStore();
-        try {
-          revisionNum = await docStore.reserveRevision(
-            project.id,
-            computeRevisionContentKey(project, linkedComposition, tier),
-          );
-        } finally {
-          docStore.close();
-        }
-      } catch (error) {
-        if (error instanceof RevisionLimitReached) throw error;
-        revisionNum = undefined;
-      }
-
-      if (tier === 'detailed') {
-        const res = await requestDetailedRfqPdf(snapshot, language, {
-          composition: linkedComposition,
-          revision: revisionNum,
-          issuedAt,
-          releaseNote: releaseNote.trim() || undefined,
-        });
-        blob = res.blob;
-        filename = res.filename;
-      } else {
-        const res = await requestQuickRfqPdf(snapshot, language, linkedComposition);
-        blob = res.blob;
-        filename = res.filename;
-      }
-
-      // Record issued revision cleanly in Document History store
-      if (revisionNum !== undefined) try {
-        const docStore = await openDocumentStore();
-        try {
-          await docStore.saveRevision({
-            projectId: project.id,
-            projectName: project.name,
-            projectCode: project.code,
-            tier,
-            language,
-            status: 'ready',
-            revision: revisionNum,
-            fingerprint: computeDocumentFingerprint(project, linkedComposition, tier, language),
-            compositionId: linkedComposition?.id,
-            compositionName: linkedComposition?.name,
-            photoCount: project.photos.length,
-            unknownCount: audit.openItems.length,
-            pdfFilename: filename,
-            pdfBlob: blob,
-            note: releaseNote.trim() || 'Выпущено из шага 6 Конфигуратора',
-          });
-        } finally {
-          docStore.close();
-        }
-      } catch {
-        // Document history storage is optional
-      }
+      const { blob, filename } = await issueRfqDocument({
+        snapshot,
+        composition: linkedComposition,
+        tier,
+        language,
+        releaseNote,
+        historyNote: releaseNote.trim() || 'Выпущено из шага 6 Конфигуратора',
+        unknownCount: audit.openItems.length,
+      });
 
       if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current);
       const nextUrl = URL.createObjectURL(blob);
@@ -327,8 +266,6 @@ export function Review3DStage({
       setTextLoading(false);
     }
   }
-
-  const linkSuffix = `?rfqProject=${encodeURIComponent(project.id)}`;
 
   return (
     <section aria-labelledby="lfw-stage6-title" className="lfw-review-stage">
@@ -739,7 +676,7 @@ export function Review3DStage({
                 type="button"
                 className="lf-btn lf-btn--sm"
                 disabled={navBusy !== null}
-                onClick={() => void handleSafeNavigate(`/documents${linkSuffix}`, 'documents')}
+                onClick={() => void handleSafeNavigate(routes.documents(project.id), 'documents')}
               >
                 <FilePdfIcon size={14} />
                 <span>{navBusy === 'documents' ? 'Сохраняем…' : 'Документы и ревизии'}</span>
@@ -749,10 +686,10 @@ export function Review3DStage({
                 type="button"
                 className="lf-btn lf-btn--sm lf-btn--subtle"
                 disabled={navBusy !== null}
-                onClick={() => void handleSafeNavigate(`/${linkSuffix}`, 'quick-rfq')}
+                onClick={() => void handleSafeNavigate(routes.quickRfq(project.id), 'quick-rfq')}
               >
                 <ExternalLinkIcon size={14} />
-                <span>{navBusy === 'quick-rfq' ? 'Сохраняем…' : 'Таблица Quick RFQ'}</span>
+                <span>{navBusy === 'quick-rfq' ? 'Сохраняем…' : 'Быстрый RFQ'}</span>
               </button>
             </div>
           </div>

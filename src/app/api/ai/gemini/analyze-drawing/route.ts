@@ -3,6 +3,7 @@ import {
   GeminiServiceError,
   geminiService,
 } from '../../../../../server/gemini-client.ts';
+import { guardAiRequest } from '../../../../../server/ai-guard.ts';
 import { parseMultipart, RequestProblem } from '../../../../../server/request-body.ts';
 
 export const runtime = 'nodejs';
@@ -10,12 +11,8 @@ export const runtime = 'nodejs';
 const headers = { 'Cache-Control': 'no-store' };
 
 export async function POST(request: Request): Promise<Response> {
-  if (request.headers.get('sec-fetch-site') === 'cross-site') {
-    return Response.json(
-      { error: 'invalid_input', message: 'Cross-site requests are not allowed.' },
-      { status: 403, headers },
-    );
-  }
+  const refused = guardAiRequest(request);
+  if (refused) return refused;
 
   const mediaType = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
   if (mediaType !== 'multipart/form-data') {

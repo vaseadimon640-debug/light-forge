@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createMyline } from '@/domain/myline';
 import { newProject, productTypes, type ProductType, type Project, type Unit } from '@/domain/project';
 import type { Composition } from '@/geometry/schema';
+import { openCompositionStore } from '@/storage/compositions';
 import type { RfqTier } from '@/rfq/detailed';
 import type { RfqLanguage } from '@/rfq/quick';
 import {
   exportProject,
   importProject,
   openProjectStore,
+  ProjectConflictError,
   type ProjectSnapshot,
 } from '@/storage/projects';
 import {
@@ -21,8 +23,8 @@ import {
   ShieldIcon,
   SparkIcon,
 } from '../icons';
+import { routes } from '../routes';
 import { ComponentEditor } from './ComponentEditor';
-import { ConfiguratorSteps, type ConfiguratorStep } from './ConfiguratorSteps';
 import {
   addComponentToProject,
   addPhotosToSnapshot,
@@ -79,21 +81,20 @@ function createInitialSnapshot(): ProjectSnapshot {
 }
 
 type QuickRfqWorkspaceProps = {
-  guided?: boolean;
   /** Photo-analysis API provider (defaults to LIGHT FORGE /api/photo-analysis via @/photo-analysis/client). */
   photoAnalysisProvider?: PhotoAnalysisProvider | null;
 };
 
+/**
+ * Quick RFQ: the same canonical project as the configurator (/configure), edited on one screen with a
+ * live document preview. The step-by-step editor lives only in /configure.
+ */
 export function QuickRfqWorkspace({
   photoAnalysisProvider = defaultPhotoAnalysisProvider,
-  guided = false,
 }: QuickRfqWorkspaceProps = {}) {
-  const [snapshot, setSnapshot] = useState<ProjectSnapshot>(() => guided ? { project: newProject(), originals: {} } : createInitialSnapshot());
-  const [step, setStep] = useState<ConfiguratorStep>('source');
-  const [draftReady, setDraftReady] = useState(!guided);
-  const [draftStatus, setDraftStatus] = useState<'saved' | 'invalid' | 'failed'>();
-  const componentSection = step === 'geometry' || step === 'materials' || step === 'finish' ||
-    step === 'lighting' || step === 'electrical' ? step : undefined;
+  const [snapshot, setSnapshot] = useState<ProjectSnapshot>(createInitialSnapshot);
+  /** `updatedAt` of the stored copy this screen loaded or last saved (undefined = not stored yet). */
+  const baseUpdatedAtRef = useRef<string | undefined>(undefined);
   const [linkedComposition, setLinkedComposition] = useState<Composition | undefined>(undefined);
   const [activeComponentId, setActiveComponentId] = useState<string>(() => snapshot.project.components[0].id);
   const [unit, setUnit] = useState<Unit>('mm');
@@ -393,26 +394,43 @@ export function QuickRfqWorkspace({
     [generatePdf, generateText, language, previewTab, validationIssues.length],
   );
 
-  const handleOpenInDocuments = useCallback(async () => {
+  /**
+   * Stores the current snapshot. The write is refused (ProjectConflictError) when another tab or the
+   * configurator saved this project after it was opened here, instead of silently overwriting it.
+   * Only `updatedAt` is taken from the result, so anything typed while saving is kept.
+   */
+  const persistCurrent = useCallback(async (target: ProjectSnapshot): Promise<ProjectSnapshot> => {
+    const store = await openProjectStore();
     try {
-      if (validationIssues.length === 0) {
-        const store = await openProjectStore();
-        try {
-          const saved = await store.save(snapshot);
-          setSnapshot(saved);
-          setLastSavedFingerprint(snapshotFingerprint(saved, 'en-zh'));
-          window.dispatchEvent(new Event('light-forge-project-saved'));
-          window.location.assign(`/documents?rfqProject=${encodeURIComponent(saved.project.id)}`);
-          return;
-        } finally {
-          store.close();
-        }
-      }
-    } catch {
-      // Fallback to generic documents page if storage save fails
+      const saved = await store.save(target, { expectedUpdatedAt: baseUpdatedAtRef.current });
+      baseUpdatedAtRef.current = saved.project.updatedAt;
+      setSnapshot(current => current.project.id === saved.project.id
+        ? { ...current, project: { ...current.project, updatedAt: saved.project.updatedAt } }
+        : current);
+      setLastSavedFingerprint(snapshotFingerprint(saved, 'en-zh'));
+      window.dispatchEvent(new Event('light-forge-project-saved'));
+      return saved;
+    } finally {
+      store.close();
     }
-    window.location.assign('/documents');
-  }, [snapshot, validationIssues.length]);
+  }, []);
+
+  const saveErrorMessage = useCallback((error: unknown) => error instanceof ProjectConflictError
+    ? 'Проект изменён в другой вкладке или в конфигураторе — откройте его заново из «Проекты», чтобы не затереть те изменения'
+    : error instanceof Error ? error.message : 'Ошибка сохранения проекта', []);
+
+  const handleOpenInDocuments = useCallback(async () => {
+    if (validationIssues.length > 0) {
+      showToast('Сначала исправьте ошибки в полях формы — иначе изменения не попадут в документы');
+      return;
+    }
+    try {
+      const saved = await persistCurrent(snapshot);
+      window.location.assign(routes.documents(saved.project.id));
+    } catch (error) {
+      showToast(saveErrorMessage(error));
+    }
+  }, [persistCurrent, saveErrorMessage, showToast, snapshot, validationIssues.length]);
 
   // IndexedDB Library operations
   const refreshLibrary = useCallback(async () => {
@@ -439,24 +457,15 @@ export function QuickRfqWorkspace({
     }
     setSaving(true);
     try {
-      const store = await openProjectStore();
-      try {
-        const saved = await store.save(snapshot);
-        setSnapshot(saved);
-        setLastSavedFingerprint(snapshotFingerprint(saved, 'en-zh'));
-        window.dispatchEvent(new Event('light-forge-project-saved'));
-        const list = await store.list();
-        setSavedProjects(list);
-        showToast(`Проект «${saved.project.name}» сохранён локально`);
-      } finally {
-        store.close();
-      }
+      const saved = await persistCurrent(snapshot);
+      showToast(`Проект «${saved.project.name}» сохранён локально`);
+      void refreshLibrary();
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Ошибка сохранения проекта');
+      showToast(saveErrorMessage(error));
     } finally {
       setSaving(false);
     }
-  }, [showToast, snapshot, validationIssues.length]);
+  }, [persistCurrent, refreshLibrary, saveErrorMessage, showToast, snapshot, validationIssues.length]);
 
   // Keyboard shortcut Ctrl/Cmd + S to save locally
   useEffect(() => {
@@ -705,15 +714,8 @@ export function QuickRfqWorkspace({
   }, [analysisSuggestions, showToast, snapshot.project, unit]);
 
   const loadSnapshotIntoWorkspace = useCallback(
-    (next: ProjectSnapshot, message: string) => {
-      if (guided) {
-        const url = new URL(window.location.href);
-        if (url.searchParams.get('draft') !== next.project.id) {
-          url.searchParams.delete('draft');
-          window.history.replaceState(window.history.state, '', url);
-          setDraftStatus(undefined);
-        }
-      }
+    (next: ProjectSnapshot, message: string, storedUpdatedAt?: string) => {
+      baseUpdatedAtRef.current = storedUpdatedAt;
       setSnapshot(next);
       setLinkedComposition(undefined);
       setActiveComponentId(next.project.components[0].id);
@@ -731,44 +733,31 @@ export function QuickRfqWorkspace({
       setManualTouchedFields(new Set());
       showToast(message);
     },
-    [guided, resetPhotoAnalysis, resetPreviewOutputs, showToast],
+    [resetPhotoAnalysis, resetPreviewOutputs, showToast],
   );
 
   const handleApplyGeminiProject = useCallback(
     async (nextProject: Project, message: string) => {
-      const updatedSnapshot: ProjectSnapshot = {
-        ...snapshot,
-        project: {
-          ...nextProject,
-          updatedAt: new Date().toISOString(),
-        },
-      };
+      const updatedSnapshot: ProjectSnapshot = { ...snapshot, project: nextProject };
       setSnapshot(updatedSnapshot);
       if (updatedSnapshot.project.notes) {
         setNotesOpen(true);
       }
       try {
-        const store = await openProjectStore();
-        try {
-          await store.save(updatedSnapshot);
-          setLastSavedFingerprint(snapshotFingerprint(updatedSnapshot, 'en-zh'));
-          window.dispatchEvent(new Event('light-forge-project-saved'));
-        } finally {
-          store.close();
-        }
-      } catch {
-        // Keep updated state in memory even if IndexedDB is temporarily unavailable
+        await persistCurrent(updatedSnapshot);
+        showToast(message);
+      } catch (error) {
+        // The applied values stay on screen; the stored copy is not overwritten on a conflict.
+        showToast(`${message}. ${saveErrorMessage(error)}`);
       }
-      showToast(message);
     },
-    [showToast, snapshot],
+    [persistCurrent, saveErrorMessage, showToast, snapshot],
   );
 
   const startNewProject = useCallback(() => {
     const next = { project: newProject(), originals: {} };
     setLastSavedFingerprint(null);
     setMobilePane('form');
-    setStep('source');
     loadSnapshotIntoWorkspace(next, 'Создан новый проект');
   }, [loadSnapshotIntoWorkspace]);
 
@@ -783,9 +772,21 @@ export function QuickRfqWorkspace({
             return;
           }
           setLastSavedFingerprint(snapshotFingerprint(restored, 'en-zh'));
-          loadSnapshotIntoWorkspace(restored, `Открыт проект «${restored.project.name}»`);
+          loadSnapshotIntoWorkspace(restored, `Открыт проект «${restored.project.name}»`, restored.project.updatedAt);
         } finally {
           store.close();
+        }
+        // Reopening keeps the project's saved 3D layout, so this screen and the configurator issue the same RFQ.
+        try {
+          const compositions = await openCompositionStore();
+          try {
+            const linked = (await compositions.list()).find(item => item.composition.projectId === id);
+            if (linked) setLinkedComposition(linked.composition);
+          } finally {
+            compositions.close();
+          }
+        } catch {
+          // The 3D layout is optional.
         }
       } catch (error) {
         showToast(error instanceof Error ? error.message : 'Ошибка чтения проекта');
@@ -798,37 +799,14 @@ export function QuickRfqWorkspace({
     const url = new URL(window.location.href);
     const id = url.searchParams.get('rfqProject');
     const create = url.searchParams.get('new') === '1';
-    const draft = guided ? url.searchParams.get('draft') : null;
-    let active = true;
     if (id || create) {
       url.searchParams.delete('rfqProject');
       url.searchParams.delete('new');
-      url.searchParams.delete('draft');
       window.history.replaceState(window.history.state, '', url);
     }
-    async function openRequestedProject() {
-      if (id) await handleOpenSavedProject(id);
-      else if (create) startNewProject();
-      else if (draft) {
-        try {
-          const store = await openProjectStore('light-forge-configurator-drafts');
-          try {
-            const restored = await store.get(draft);
-            if (!active) return;
-            if (restored) {
-              loadSnapshotIntoWorkspace(restored, 'Черновик восстановлен');
-              setDraftStatus('saved');
-            } else {
-              setDraftStatus('failed');
-            }
-          } finally { store.close(); }
-        } catch { if (active) setDraftStatus('failed'); }
-      }
-      if (active) setDraftReady(true);
-    }
-    void openRequestedProject();
-    return () => { active = false; };
-  }, [guided, handleOpenSavedProject, loadSnapshotIntoWorkspace, startNewProject]);
+    if (id) void handleOpenSavedProject(id);
+    else if (create) startNewProject();
+  }, [handleOpenSavedProject, startNewProject]);
 
   const handleDeleteSavedProject = useCallback(
     async (id: string) => {
@@ -888,37 +866,16 @@ export function QuickRfqWorkspace({
   const isSavedCurrent = lastSavedFingerprint === projectFingerprint;
   const hasUnsavedChanges = projectFingerprint !== (lastSavedFingerprint ?? initialFingerprint.current);
 
+  // Warn before closing the page with unsaved edits (this screen saves on demand, Ctrl/Cmd + S).
   useEffect(() => {
-    if (!guided || !draftReady || !hasUnsavedChanges) return;
-    if (validationIssues.length > 0) {
-      setDraftStatus('invalid');
-      return;
-    }
-    setDraftStatus(undefined);
-    let active = true;
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const store = await openProjectStore('light-forge-configurator-drafts');
-          try { await store.save(snapshot); } finally { store.close(); }
-          if (!active) return;
-          const url = new URL(window.location.href);
-          url.searchParams.set('draft', snapshot.project.id);
-          window.history.replaceState(window.history.state, '', url);
-          setDraftStatus('saved');
-        } catch { if (active) setDraftStatus('failed'); }
-      })();
-    }, 450);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [guided, draftReady, hasUnsavedChanges, snapshot, validationIssues.length]);
-
-  function selectStep(next: ConfiguratorStep) {
-    setStep(next);
-    setMobilePane(next === 'review' ? 'preview' : 'form');
-  }
+    if (!hasUnsavedChanges) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   return (
-    <div className="lf-shell" data-configurator={guided || undefined}>
+    <div className="lf-shell">
       {/* Top Studio Bar */}
       <header className="lf-topbar lf-studio-topbar">
         <div className="lf-brand-group">
@@ -948,9 +905,7 @@ export function QuickRfqWorkspace({
         </div>
 
         <div className="lf-topbar-actions">
-          {(hasUnsavedChanges || (guided && draftStatus === 'failed')) && <span className="atelier-unsaved" role="status">{guided && draftStatus === 'saved'
-            ? 'Черновик сохранён' : guided && draftStatus === 'invalid' ? 'Черновик ждёт исправления полей'
-              : guided && draftStatus === 'failed' ? 'Черновик не сохранён' : 'Есть изменения'}</span>}
+          {hasUnsavedChanges && <span className="atelier-unsaved" role="status">Есть несохранённые изменения</span>}
           {/* Global Display Unit Switcher (storage stays canonical in mm) */}
           <div className="lf-segment" role="group" aria-label="Единицы отображения размеров">
             {units.map(u => (
@@ -995,7 +950,7 @@ export function QuickRfqWorkspace({
 
       <section className="lf-studio-intro" aria-labelledby="lf-workbench-title">
         <div className="lf-studio-banner lf-studio-banner--rfq">
-          <h1 id="lf-workbench-title">{guided ? 'Конфигуратор светильника' : 'Запрос на изготовление'}</h1>
+          <h1 id="lf-workbench-title">Запрос на изготовление</h1>
           <p>Фотографии, размеры и материалы светильника в одном PDF для фабрики.</p>
           <div className="lf-studio-banner-actions">
             <button
@@ -1023,10 +978,8 @@ export function QuickRfqWorkspace({
         </div>
       </section>
 
-      {guided && <ConfiguratorSteps step={step} onSelect={selectStep} />}
-
       {/* Mobile Workbench Switcher */}
-      <nav className="lf-mobile-switch" hidden={guided} aria-label="Переключение редактора и предпросмотра">
+      <nav className="lf-mobile-switch" aria-label="Переключение редактора и предпросмотра">
         <div className="lf-segment">
           <button
             id="lf-mobile-form-tab"
@@ -1050,9 +1003,9 @@ export function QuickRfqWorkspace({
       </nav>
 
       {/* Main Split Workbench */}
-      <main className="lf-main" data-mobile-pane={mobilePane} data-config-step={guided ? step : undefined}>
+      <main className="lf-main" data-mobile-pane={mobilePane}>
         <div className={`lf-editor-col${mobilePane === 'preview' ? ' lf-pane--hidden-mobile' : ''}`}>
-          <div className="lf-config-fields" hidden={guided && step !== 'source'}>
+          <div className="lf-config-fields">
           {/* Step 1: Photos */}
           <PhotoManager
             snapshot={snapshot}
@@ -1141,7 +1094,7 @@ export function QuickRfqWorkspace({
           />
 
           </div>
-          <div className="lf-config-fields" hidden={guided && step !== 'product'}>
+          <div className="lf-config-fields">
           {/* Step 3: Order & Core Project Parameters */}
           <section className="lf-card" aria-labelledby="project-heading">
             <div className="lf-card-header">
@@ -1285,10 +1238,9 @@ export function QuickRfqWorkspace({
           </section>
 
           </div>
-          <div className="lf-config-fields" hidden={guided && !componentSection}>
+          <div className="lf-config-fields">
           {/* Step 3: Components (Dimensions, Light, Materials) */}
           <ComponentEditor
-            section={guided ? componentSection : undefined}
             project={snapshot.project}
             activeComponentId={activeComponentId}
             onSelectComponent={setActiveComponentId}
@@ -1312,7 +1264,7 @@ export function QuickRfqWorkspace({
           />
 
           </div>
-          <div className="lf-config-fields" hidden={guided && step !== 'mounting'}>
+          <div className="lf-config-fields">
           {/* Step 4: Mounting levels & placements (Progressive disclosure) */}
           <MountingSection
             project={snapshot.project}
@@ -1330,7 +1282,7 @@ export function QuickRfqWorkspace({
           />
 
           </div>
-          <div className="lf-config-fields" hidden={guided && step !== 'notes'}>
+          <div className="lf-config-fields">
           {/* Step 6: Notes & Quick CTA Footer */}
           <section className="lf-card" aria-labelledby="notes-heading">
             <button
@@ -1374,7 +1326,7 @@ export function QuickRfqWorkspace({
           </section>
 
           </div>
-          <div className="lf-config-fields" hidden={guided && step !== 'review'}>
+          <div className="lf-config-fields">
           {/* Bottom Form Action Bar */}
           <div
             className="lf-card"

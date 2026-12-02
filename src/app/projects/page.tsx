@@ -1,11 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { productTypes, type Project } from '@/domain/project';
 import { openProjectStore } from '@/storage/projects';
 import { ProjectCover } from '@/ui/projects/ProjectCover';
 import { projectHref, useProjects } from '@/ui/projects/useProjects';
 import { StarIcon } from '@/ui/icons';
+import { routes } from '@/ui/routes';
 
 const favoritesKey = 'light-forge-favorite-projects';
 const pageSize = 9;
@@ -73,8 +75,9 @@ export default function Projects() {
   if (sort === 'title') visible?.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 
   return <main className="atelier-page">
+    <title>Проекты и библиотека | LIGHT FORGE</title>
     <header className="atelier-heading"><div><h1>Проекты и библиотека</h1><p>Проекты, сохранённые в этом браузере.</p></div>
-      <a className="lf-btn lf-btn--primary" href="/?new=1">Новый проект</a></header>
+      <Link className="lf-btn lf-btn--primary" href={routes.newProject}>Новый проект</Link></header>
 
     <div className="atelier-project-controls atelier-panel">
       <label className="atelier-field">Поиск по проектам<input className="lf-input" type="search" value={query}
@@ -96,8 +99,8 @@ export default function Projects() {
     {notice && <p className="atelier-panel atelier-library-notice" role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
     {!error && !projects && <p role="status">Загружаем проекты…</p>}
     {visible?.length === 0 && <section className="atelier-panel"><h2>{projects?.length ? 'Проекты не найдены' : 'Начните первый проект'}</h2>
-      <p>{projects?.length ? 'Попробуйте другой запрос или снимите фильтры.' : 'Сохраните проект в редакторе RFQ, чтобы открыть его здесь.'}</p>
-      {!projects?.length && <a className="lf-btn" href="/">Открыть пример MYLINE</a>}</section>}
+      <p>{projects?.length ? 'Попробуйте другой запрос или снимите фильтры.' : 'Проекты из конфигуратора сохраняются автоматически и появляются здесь.'}</p>
+      {!projects?.length && <Link className="lf-btn" href={routes.mylineExample}>Открыть пример MYLINE</Link>}</section>}
     {visible && visible.length > 0 && <ul className="atelier-library" data-view={view}>
       {visible.slice(0, limit).map(project => {
         const selected = favorites.includes(project.id);
@@ -109,9 +112,9 @@ export default function Projects() {
             </button></div>
             <span>{[project.code, productTypes[project.kind][0]].filter(Boolean).join(' · ')}</span>
             <time dateTime={project.updatedAt}>{new Date(project.updatedAt).toLocaleDateString('ru-RU')}</time>
-            <div className="atelier-inline"><a className="lf-btn" href={projectHref(project)}>Открыть</a>
-              <a className="lf-btn lf-btn--subtle" href={'/configure' + projectHref(project).slice(1)}>Настроить</a>
-              <a className="lf-btn lf-btn--subtle" href={'/documents' + projectHref(project).slice(1)}>Документы</a>
+            <div className="atelier-inline"><Link className="lf-btn" href={projectHref(project)}>Открыть</Link>
+              <Link className="lf-btn lf-btn--subtle" href={routes.quickRfq(project.id)}>Быстрый RFQ</Link>
+              <Link className="lf-btn lf-btn--subtle" href={routes.documents(project.id)}>Документы</Link>
               <button type="button" className="lf-btn lf-btn--subtle" disabled={Boolean(pendingId)} onClick={() => void duplicate(project)}>
                 {pendingId === project.id ? 'Копируем…' : 'Дублировать'}
               </button></div>

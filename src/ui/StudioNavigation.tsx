@@ -5,13 +5,14 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { openProjectStore } from '@/storage/projects';
 import { BrandMarkIcon, ColumnsIcon, EditIcon, FilePdfIcon, FolderIcon, LayersIcon, PlusIcon, SearchIcon, SlidersIcon, SparkIcon } from './icons';
+import { routes } from './routes';
 
 const sections = [
-  { label: 'Рабочий стол', href: '/dashboard', Icon: SparkIcon },
+  { label: 'Рабочий стол', href: routes.dashboard, Icon: SparkIcon },
   { label: 'AI Visual Search', href: '/search', Icon: SearchIcon },
   { label: 'Конфигурация', href: '/configure', Icon: EditIcon },
   { label: '3D Studio', href: '/geometry', Icon: LayersIcon },
-  { label: 'Manufacturing RFQ', href: '/', Icon: FilePdfIcon },
+  { label: 'Быстрый RFQ', href: routes.quickRfq(), Icon: ColumnsIcon },
   { label: 'Документы и PDF', href: '/documents', Icon: FilePdfIcon },
   { label: 'Проекты и библиотека', href: '/projects', Icon: FolderIcon },
   { label: 'Настройки', href: '/settings', Icon: SlidersIcon },
@@ -57,12 +58,12 @@ export function StudioNavigation({ children }: { children: ReactNode }) {
             <Icon size={19} /><span>{label}</span>
           </Link>
         ))}
-        <Link href="/configure?new=1"
+        <Link href={routes.newProject}
           aria-label="Новый проект" title="Новый проект" onClick={closeOnMobile}>
           <PlusIcon size={19} /><span>Новый проект</span>
         </Link>
         {recent && (
-          <Link className="atelier-recent" href={'/configure?rfqProject=' + encodeURIComponent(recent.id)}
+          <Link className="atelier-recent" href={routes.editProject(recent.id)}
             title="Последний проект"
             aria-label={'Последний проект: ' + recent.name} onClick={closeOnMobile}>
             <FolderIcon size={19} /><span><small>Последний проект</small>{recent.name}</span>

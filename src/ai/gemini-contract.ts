@@ -305,3 +305,14 @@ export const geminiErrorResponseSchema = z.strictObject({
   message: z.string().max(600),
 });
 export type GeminiErrorResponse = z.infer<typeof geminiErrorResponseSchema>;
+
+/**
+ * Every request to an external AI provider must come from an explicit user action (a button press
+ * after the consent notice). Clients send this header with value `1`; the server refuses AI calls
+ * without it, so nothing in the app can send photos or drawings to Gemini in the background.
+ */
+export const AI_CONSENT_HEADER = 'x-light-forge-ai-consent';
+
+export function hasAiConsent(request: Request): boolean {
+  return request.headers.get(AI_CONSENT_HEADER) === '1';
+}

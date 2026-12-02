@@ -8,6 +8,7 @@ import {
   type OutlineQuality,
 } from './helpers';
 import type { SelectionTarget } from './Scene3D';
+import { routes } from '../routes';
 
 type SceneOutlinerProps = {
   composition: Composition;
@@ -93,7 +94,7 @@ export function SceneOutliner({
             </button>
             <a
               className="lfg-btn lfg-btn--sm"
-              href={`/?rfqProject=${encodeURIComponent(linkedProject.id)}`}
+              href={routes.quickRfq(linkedProject.id)}
             >
               Quick RFQ
             </a>

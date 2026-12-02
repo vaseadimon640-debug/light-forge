@@ -330,7 +330,7 @@ export function ResultCard({
             <LayersIcon size={15} />
             <span>
               {creatingRfq
-                ? 'Открываем Quick RFQ…'
+                ? 'Создаём проект…'
                 : activeVariant
                   ? `Создать запрос фабрике (${activeVariant.sku})`
                   : 'Создать запрос фабрике'}
