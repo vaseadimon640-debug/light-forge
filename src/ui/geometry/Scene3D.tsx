@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { Grid, Html, Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -454,6 +454,9 @@ export function Scene3D({
   compactViewport = false,
   captureRef,
 }: Scene3DProps) {
+  // A lost WebGL context is surfaced as a render error so SceneGuard can offer a restart.
+  const [contextLost, setContextLost] = useState(false);
+  if (contextLost) throw new Error('WebGL context lost');
   const layout = useMemo(() => computeVisualLayout(resolved), [resolved]);
   const ceilingY = mmToMeters(layout.displayCeilingMm);
   const tabletopY = layout.displayTabletopMm !== null ? mmToMeters(layout.displayTabletopMm) : null;
@@ -468,6 +471,12 @@ export function Scene3D({
       dpr={[1, 2]}
       camera={{ fov: 38, near: 0.05, far: 100, position: [3.2, 2.4, 3.8] }}
       gl={{ antialias: true, preserveDrawingBuffer: true }}
+      onCreated={({ gl }) => {
+        gl.domElement.addEventListener('webglcontextlost', event => {
+          event.preventDefault();
+          setContextLost(true);
+        }, { once: true });
+      }}
       onPointerMissed={() => onSelect(null)}
     >
       <color attach="background" args={['#efeee9']} />

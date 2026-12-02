@@ -9,7 +9,8 @@ import { newProject, projectSchema, withSourcedLightChoice, type Project } from 
 import type { Composition } from '@/geometry/schema';
 import { openCompositionStore } from '@/storage/compositions';
 import { loadStudioPreferences } from '@/storage/preferences';
-import { openProjectStore, type ProjectSnapshot } from '@/storage/projects';
+import { openDrawingStore } from '@/storage/drawings';
+import { openProjectStore, ProjectConflictError, type ProjectSnapshot } from '@/storage/projects';
 import { projectFromSearch, searchResponseSchema, type SearchResult } from '@/visual-search/catalogue';
 import {
   applyGeminiProposals,
@@ -30,6 +31,7 @@ import {
   commitWizardProject,
   computeStepBadges,
   createWizardHistory,
+  originalsForProject,
   processWizardUploads,
   redoWizardHistory,
   undoWizardHistory,
@@ -44,7 +46,8 @@ export function ConfiguratorWizard() {
   const requestedNew = searchParams.get('new') === '1';
 
   const [history, setHistory] = useState(() => createWizardHistory(newProject()));
-  const [originals, setOriginals] = useState<Record<string, Blob>>({});
+  // Session pool of original photo bytes; undo/redo never prunes it (see originalsForProject).
+  const [blobPool, setBlobPool] = useState<Record<string, Blob>>({});
   const [drawings, setDrawings] = useState<AttachedDrawing[]>([]);
   const [step, setStep] = useState<WizardStepId>('upload');
   const [manualFields, setManualFields] = useState<Set<string>>(() => new Set());
@@ -63,12 +66,24 @@ export function ConfiguratorWizard() {
   const [installationMode, setInstallationMode] = useState<'standard' | 'advanced'>('standard');
   const [linkedComposition, setLinkedComposition] = useState<Composition | undefined>(undefined);
 
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error' | 'conflict'>('idle');
   const [hydrated, setHydrated] = useState(false);
   const dirtyRef = useRef(false);
+  /** `updatedAt` of the stored copy this editor last loaded or saved (undefined = never stored). */
+  const baseUpdatedAtRef = useRef<string | undefined>(undefined);
 
   const project = history.present;
+  const originals = useMemo(() => originalsForProject(project, blobPool), [project, blobPool]);
   const snapshot: ProjectSnapshot = useMemo(() => ({ project, originals }), [project, originals]);
+  // Latest state for saves that run outside React's render cycle (leaving the page, async callbacks).
+  const latestRef = useRef({ snapshot, drawings });
+  latestRef.current = { snapshot, drawings };
+  const currentIdRef = useRef(project.id);
+  currentIdRef.current = project.id;
+  const persistRef = useRef<((target: ProjectSnapshot, targetDrawings?: AttachedDrawing[], updateUrl?: boolean) => Promise<boolean>) | null>(null);
+  const [loadNotice, setLoadNotice] = useState<string | null>(null);
+  const manualFieldsRef = useRef(manualFields);
+  manualFieldsRef.current = manualFields;
 
   useEffect(() => {
     const prefs = loadStudioPreferences();
@@ -101,51 +116,110 @@ export function ConfiguratorWizard() {
     };
   }, [originals, project.photos]);
 
-  // Load requested saved project via ?rfqProject=ID (along with any linked 3D composition)
+  /** Replaces the whole editing session (another project, a new one or the MYLINE preset). */
+  const resetSession = useCallback(
+    (next: { project: Project; originals: Record<string, Blob>; drawings: AttachedDrawing[]; storedUpdatedAt?: string }) => {
+      setHistory(createWizardHistory(next.project));
+      setBlobPool(next.originals);
+      setDrawings(next.drawings);
+      setAiPhoto(null);
+      setAiDrawing(null);
+      setOriginalMatches([]);
+      setManualFields(new Set());
+      setLinkedComposition(undefined);
+      setUploadErrors([]);
+      setAnalysisError(null);
+      baseUpdatedAtRef.current = next.storedUpdatedAt;
+      dirtyRef.current = false;
+      setSaveState(next.storedUpdatedAt ? 'saved' : 'idle');
+      setInstallationMode(
+        next.project.mounting.ceilingFromFloorMm ||
+          next.project.mounting.tabletopFromFloorMm ||
+          next.project.mounting.placements.length > 0 ||
+          next.project.components.length > 1
+          ? 'advanced'
+          : 'standard',
+      );
+    },
+    [],
+  );
+
+  // Load the project named in ?rfqProject=ID (with its drawings and linked 3D composition), or start a
+  // new one for ?new=1. The editor stays locked until this finishes so early edits cannot be overwritten.
   useEffect(() => {
     let active = true;
     async function hydrate() {
+      // The URL was just updated to the project already open here (after its first save): keep editing.
+      if (requestedProjectId && !requestedNew && requestedProjectId === currentIdRef.current) {
+        setHydrated(true);
+        return;
+      }
+      setHydrated(false);
+      setLoadNotice(null);
+      // Switching projects on the same page: store pending edits of the one being left first.
+      if (dirtyRef.current) await persistRef.current?.(latestRef.current.snapshot, latestRef.current.drawings, false);
+      if (!active) return;
       if (requestedProjectId && !requestedNew) {
         try {
           const store = await openProjectStore();
+          let existing: ProjectSnapshot | undefined;
           try {
-            const existing = await store.get(requestedProjectId);
-            if (!active) return;
-            if (existing) {
-              setHistory(createWizardHistory(existing.project));
-              setOriginals(existing.originals);
-              setInstallationMode(
-                existing.project.mounting.ceilingFromFloorMm ||
-                  existing.project.mounting.tabletopFromFloorMm ||
-                  existing.project.mounting.placements.length > 0 ||
-                  existing.project.components.length > 1
-                  ? 'advanced'
-                  : 'standard',
-              );
-              setSaveState('saved');
-              dirtyRef.current = false;
-
-              try {
-                const compStore = await openCompositionStore();
-                try {
-                  const savedComps = await compStore.list();
-                  const linked = savedComps.find(
-                    (item) => item.composition.projectId === existing.project.id,
-                  );
-                  if (active) setLinkedComposition(linked?.composition);
-                } finally {
-                  compStore.close();
-                }
-              } catch {
-                // Linked 3D composition lookup is optional
-              }
-            }
+            existing = await store.get(requestedProjectId);
           } finally {
             store.close();
           }
+          if (!active) return;
+          if (existing) {
+            let storedDrawings: AttachedDrawing[] = [];
+            try {
+              const drawingStore = await openDrawingStore();
+              try {
+                storedDrawings = (await drawingStore.get(existing.project.id)).map((item) => ({
+                  id: item.id,
+                  name: item.name,
+                  size: item.size,
+                  type: item.type,
+                  file: new File([item.blob], item.name, { type: item.type }),
+                }));
+              } finally {
+                drawingStore.close();
+              }
+            } catch {
+              // Drawings are optional; the project itself is intact.
+            }
+            if (!active) return;
+            resetSession({
+              project: existing.project,
+              originals: existing.originals,
+              drawings: storedDrawings,
+              storedUpdatedAt: existing.project.updatedAt,
+            });
+
+            try {
+              const compStore = await openCompositionStore();
+              try {
+                const savedComps = await compStore.list();
+                const linked = savedComps.find(
+                  (item) => item.composition.projectId === existing.project.id,
+                );
+                if (active) setLinkedComposition(linked?.composition);
+              } finally {
+                compStore.close();
+              }
+            } catch {
+              // Linked 3D composition lookup is optional
+            }
+          } else {
+            setLoadNotice('Проект по ссылке не найден в этом браузере — открыт новый черновик.');
+            resetSession({ project: newProject(), originals: {}, drawings: [] });
+          }
         } catch {
-          // Keep clean new project if IndexedDB read fails
+          setLoadNotice('Не удалось прочитать проект из хранилища браузера — открыт новый черновик.');
+          resetSession({ project: newProject(), originals: {}, drawings: [] });
         }
+      } else if (requestedNew && baseUpdatedAtRef.current !== undefined) {
+        // Switching from a stored project to ?new=1 on the same page starts a clean draft.
+        resetSession({ project: newProject(), originals: {}, drawings: [] });
       }
       if (active) setHydrated(true);
     }
@@ -153,9 +227,9 @@ export function ConfiguratorWizard() {
     return () => {
       active = false;
     };
-  }, [requestedNew, requestedProjectId]);
+  }, [requestedNew, requestedProjectId, resetSession]);
 
-  const persistSnapshot = useCallback(async (target: ProjectSnapshot): Promise<boolean> => {
+  const persistSnapshot = useCallback(async (target: ProjectSnapshot, targetDrawings?: AttachedDrawing[], updateUrl = true): Promise<boolean> => {
     const valid = projectSchema.safeParse(target.project);
     if (!valid.success) {
       setSaveState('error');
@@ -164,41 +238,87 @@ export function ConfiguratorWizard() {
     setSaveState('saving');
     try {
       const store = await openProjectStore();
+      let saved: ProjectSnapshot;
       try {
-        await store.save({
-          project: { ...valid.data, updatedAt: new Date().toISOString() },
-          originals: target.originals,
-        });
+        saved = await store.save(
+          { project: valid.data, originals: target.originals },
+          { expectedUpdatedAt: baseUpdatedAtRef.current },
+        );
       } finally {
         store.close();
       }
+      baseUpdatedAtRef.current = saved.project.updatedAt;
+      const drawingsToStore = targetDrawings ?? latestRef.current.drawings;
+      try {
+        const drawingStore = await openDrawingStore();
+        try {
+          await drawingStore.put(
+            saved.project.id,
+            drawingsToStore.map((item) => ({ id: item.id, name: item.name, size: item.size, type: 'application/pdf' as const, blob: item.file })),
+          );
+        } finally {
+          drawingStore.close();
+        }
+      } catch {
+        // The project is saved; drawings will be retried on the next save.
+      }
       dirtyRef.current = false;
       setSaveState('saved');
-      window.dispatchEvent(new Event('light-forge-project-saved'));
+      // Give the URL the project id so a reload or a shared link reopens this project.
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        if (updateUrl && url.pathname === '/configure' && url.searchParams.get('rfqProject') !== saved.project.id) {
+          url.searchParams.delete('new');
+          url.searchParams.set('rfqProject', saved.project.id);
+          window.history.replaceState(window.history.state, '', `${url.pathname}?${url.searchParams.toString()}`);
+        }
+        window.dispatchEvent(new Event('light-forge-project-saved'));
+      }
       return true;
-    } catch {
-      setSaveState('error');
+    } catch (error) {
+      setSaveState(error instanceof ProjectConflictError ? 'conflict' : 'error');
       return false;
     }
   }, []);
 
-  // Debounced autosave whenever user edits project
+  persistRef.current = persistSnapshot;
+
+  // Debounced autosave whenever user edits project or drawings
   useEffect(() => {
-    if (!hydrated || !dirtyRef.current) return;
+    if (!hydrated || !dirtyRef.current || saveState === 'conflict') return;
     const timer = setTimeout(() => {
-      void persistSnapshot({ project, originals });
+      void persistSnapshot({ project, originals }, drawings);
     }, 650);
     return () => clearTimeout(timer);
-  }, [hydrated, originals, persistSnapshot, project]);
+  }, [drawings, hydrated, originals, persistSnapshot, project, saveState]);
+
+  // Never drop the last edits: flush when leaving the wizard or the page, and warn while a save is pending.
+  useEffect(() => {
+    const flush = () => {
+      if (dirtyRef.current) void persistSnapshot(latestRef.current.snapshot, latestRef.current.drawings, false);
+    };
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!dirtyRef.current) return;
+      flush();
+      event.preventDefault();
+    };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      flush();
+    };
+  }, [persistSnapshot]);
 
   const handleUpdateProject = useCallback(
     (mutator: (p: Project) => Project, touchedKey?: string) => {
       dirtyRef.current = true;
-      setSaveState('idle');
+      setSaveState((prev) => (prev === 'conflict' ? prev : 'idle'));
       if (touchedKey) {
         setManualFields((prev) => new Set(prev).add(touchedKey));
       }
-      setHistory((prev) => commitWizardProject(prev, mutator(prev.present)));
+      setHistory((prev) => commitWizardProject(prev, mutator(prev.present), touchedKey));
     },
     [],
   );
@@ -236,11 +356,12 @@ export function ConfiguratorWizard() {
       const res = processWizardUploads(snapshot, drawings, files);
       setUploadErrors(res.errors);
       if (res.addedDrawings.length > 0) {
+        dirtyRef.current = true;
         setDrawings((prev) => [...prev, ...res.addedDrawings]);
       }
       if (res.addedPhotoCount > 0) {
         dirtyRef.current = true;
-        setOriginals(res.snapshot.originals);
+        setBlobPool((prev) => ({ ...prev, ...res.snapshot.originals }));
         setHistory((prev) => commitWizardProject(prev, res.snapshot.project));
       }
       setAnalysisError(null);
@@ -261,29 +382,23 @@ export function ConfiguratorWizard() {
     (photoId: string) => {
       dirtyRef.current = true;
       const next = removePhotoFromSnapshot(snapshot, photoId);
-      setOriginals(next.originals);
       setHistory((prev) => commitWizardProject(prev, next.project));
     },
     [snapshot],
   );
 
   const handleRemoveDrawing = useCallback((drawingId: string) => {
+    dirtyRef.current = true;
     setDrawings((prev) => prev.filter((d) => d.id !== drawingId));
   }, []);
 
   const handleLoadMylinePreset = useCallback(() => {
-    const myline = createMyline();
+    // Keep pending edits of the project being replaced, then start the MYLINE example as a new project.
+    if (dirtyRef.current) void persistRef.current?.(latestRef.current.snapshot, latestRef.current.drawings, false);
+    resetSession({ project: createMyline(), originals: {}, drawings: [] });
     dirtyRef.current = true;
-    setOriginals({});
-    setDrawings([]);
-    setAiPhoto(null);
-    setAiDrawing(null);
-    setOriginalMatches([]);
-    setManualFields(new Set());
-    setInstallationMode('advanced');
-    setHistory(createWizardHistory(myline));
     setStep('dimensions');
-  }, []);
+  }, [resetSession]);
 
   const handleImportCatalogueResult = useCallback(
     (result: SearchResult, sku?: string) => {
@@ -330,9 +445,11 @@ export function ConfiguratorWizard() {
 
     setAnalyzing(true);
     setAnalysisError(null);
-    let workingProject = project;
+    const analysedProjectId = project.id;
     let nextPhotoRes: GeminiPhotoAnalysis | null = aiPhoto;
     let nextDrawingRes: GeminiDrawingAnalysis | null = aiDrawing;
+    let freshPhoto: GeminiPhotoAnalysis | null = null;
+    let freshDrawing: GeminiDrawingAnalysis | null = null;
 
     try {
       if (primaryPhoto && originals[primaryPhoto.id]) {
@@ -341,31 +458,15 @@ export function ConfiguratorWizard() {
           originals[primaryPhoto.id],
           primaryPhoto.name,
         );
+        freshPhoto = nextPhotoRes;
         setAiPhoto(nextPhotoRes);
-        const photoProposals = buildPhotoProposals(workingProject, nextPhotoRes, manualFields);
-        // Materials guessed from a photo are never applied automatically: they are offered on the
-        // Materials step (AI palette) for an explicit choice. Other estimates are applied as `estimated`.
-        const safeAutoIds = new Set(
-          photoProposals
-            .filter((item) => item.defaultChecked && item.payload.kind !== 'material')
-            .map((item) => item.id),
-        );
-        workingProject = applyGeminiProposals(workingProject, photoProposals, safeAutoIds).project;
       }
 
       if (firstDrawing) {
         setAnalysisStageText(`Чтение технического чертежа «${firstDrawing.name}»…`);
         nextDrawingRes = await requestGeminiDrawingAnalysis(firstDrawing.file);
+        freshDrawing = nextDrawingRes;
         setAiDrawing(nextDrawingRes);
-        const drawingProposals = buildDrawingProposals(workingProject, nextDrawingRes, manualFields);
-        // Drawing values are applied with their provenance; only cited ones arrive as `documentation`,
-        // and estimated materials wait for an explicit choice like photo guesses do.
-        const safeAutoIds = new Set(
-          drawingProposals
-            .filter((item) => item.defaultChecked && !(item.payload.kind === 'material' && item.source !== 'documentation'))
-            .map((item) => item.id),
-        );
-        workingProject = applyGeminiProposals(workingProject, drawingProposals, safeAutoIds).project;
       }
 
       if (searchOriginals) {
@@ -401,9 +502,37 @@ export function ConfiguratorWizard() {
         }
       }
 
-      if (workingProject !== project) {
+      // Apply the results to the project as it is now, not as it was when the analysis started:
+      // edits made while Gemini was working (and fields touched since) are kept.
+      if ((freshPhoto || freshDrawing) && currentIdRef.current === analysedProjectId) {
+        const touched = manualFieldsRef.current;
+        setHistory((prev) => {
+          let next = prev.present;
+          if (freshPhoto) {
+            const photoProposals = buildPhotoProposals(next, freshPhoto, touched);
+            // Materials guessed from a photo are never applied automatically: they are offered on the
+            // Materials step (AI palette) for an explicit choice. Other estimates are applied as `estimated`.
+            const ids = new Set(
+              photoProposals
+                .filter((item) => item.defaultChecked && item.payload.kind !== 'material')
+                .map((item) => item.id),
+            );
+            next = applyGeminiProposals(next, photoProposals, ids).project;
+          }
+          if (freshDrawing) {
+            const drawingProposals = buildDrawingProposals(next, freshDrawing, touched);
+            // Drawing values are applied with their provenance; only cited ones arrive as `documentation`,
+            // and estimated materials wait for an explicit choice like photo guesses do.
+            const ids = new Set(
+              drawingProposals
+                .filter((item) => item.defaultChecked && !(item.payload.kind === 'material' && item.source !== 'documentation'))
+                .map((item) => item.id),
+            );
+            next = applyGeminiProposals(next, drawingProposals, ids).project;
+          }
+          return commitWizardProject(prev, next);
+        });
         dirtyRef.current = true;
-        setHistory((prev) => commitWizardProject(prev, workingProject));
       }
 
       setStep('dimensions');
@@ -436,16 +565,20 @@ export function ConfiguratorWizard() {
           </span>
           <span
             id="lfw-autosave-badge"
-            className={`lfw-save-badge${saveState === 'saved' ? ' lfw-save-badge--saved' : ''}`}
+            className={`lfw-save-badge${saveState === 'saved' ? ' lfw-save-badge--saved' : ''}${saveState === 'conflict' || saveState === 'error' ? ' lfw-save-badge--error' : ''}`}
             role="status"
           >
-            {saveState === 'saving'
-              ? 'Сохранение…'
-              : saveState === 'saved'
-                ? 'Сохранено'
-                : saveState === 'error'
-                  ? 'Проверьте поля'
-                  : 'Черновик'}
+            {!hydrated
+              ? 'Загрузка…'
+              : saveState === 'saving'
+                ? 'Сохранение…'
+                : saveState === 'saved'
+                  ? 'Сохранено'
+                  : saveState === 'error'
+                    ? 'Не сохранено — проверьте поля'
+                    : saveState === 'conflict'
+                      ? 'Изменён в другой вкладке'
+                      : 'Черновик'}
           </span>
         </div>
 
@@ -506,7 +639,32 @@ export function ConfiguratorWizard() {
         </ol>
       </nav>
 
-      <main className="lfw-stage-container">
+      {saveState === 'conflict' && (
+        <div className="lf-notice lf-notice--warning lfw-conflict-notice" role="alert">
+          <span>
+            Этот проект сохранён в другой вкладке или разделе после того, как вы открыли его здесь.
+            Изменения на этой странице не записаны, чтобы не затереть ту версию.
+          </span>
+          <button
+            type="button"
+            className="lf-btn lf-btn--sm"
+            onClick={() => window.location.reload()}
+          >
+            Открыть сохранённую версию
+          </button>
+        </div>
+      )}
+      {loadNotice && (
+        <div className="lf-notice lf-notice--warning lfw-conflict-notice" role="status">
+          <span>{loadNotice}</span>
+        </div>
+      )}
+
+      <main className="lfw-stage-container" aria-busy={!hydrated}>
+        {!hydrated ? (
+          <p className="lfw-loading" role="status">Загрузка проекта…</p>
+        ) : (
+        <>
         {step === 'upload' && (
           <UploadStage
             project={project}
@@ -589,6 +747,8 @@ export function ConfiguratorWizard() {
             onJumpStep={setStep}
             onBack={() => setStep('installation')}
           />
+        )}
+        </>
         )}
       </main>
     </div>

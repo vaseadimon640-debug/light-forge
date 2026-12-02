@@ -14,6 +14,18 @@ interface ProjectDatabase extends DBSchema {
 
 const name = 'projects';
 
+export type SaveOptions = { expectedUpdatedAt?: string };
+
+/** Another tab or workspace saved this project after the editor last loaded or saved it. */
+export class ProjectConflictError extends Error {
+  readonly storedUpdatedAt: string;
+  constructor(storedUpdatedAt: string) {
+    super('The project was changed in another tab.');
+    this.name = 'ProjectConflictError';
+    this.storedUpdatedAt = storedUpdatedAt;
+  }
+}
+
 function validateSnapshot(snapshot: ProjectSnapshot): ProjectSnapshot {
   const project = projectSchema.parse(snapshot.project);
   if (Object.keys(snapshot.originals).length !== project.photos.length)
@@ -32,11 +44,24 @@ export async function openProjectStore(database = 'light-forge-projects') {
       db.createObjectStore(name, { keyPath: 'project.id' }).createIndex('by-updated-at', 'project.updatedAt');
     },
   });
-  async function save(snapshot: ProjectSnapshot): Promise<ProjectSnapshot> {
+  /**
+   * Saves a snapshot. With `expectedUpdatedAt`, the write only succeeds if the stored copy is still the
+   * version this editor loaded or last saved; otherwise another tab changed it and `ProjectConflictError`
+   * is thrown instead of silently overwriting those edits. The check and the write share one transaction.
+   */
+  async function save(snapshot: ProjectSnapshot, options: SaveOptions = {}): Promise<ProjectSnapshot> {
     const validated = validateSnapshot({
       ...snapshot, project: { ...snapshot.project, updatedAt: new Date().toISOString() },
     });
-    await store.put(name, validated);
+    const tx = store.transaction(name, 'readwrite');
+    const existing = await tx.store.get(validated.project.id);
+    if (existing && options.expectedUpdatedAt !== undefined && existing.project.updatedAt !== options.expectedUpdatedAt) {
+      tx.abort();
+      await tx.done.catch(() => undefined);
+      throw new ProjectConflictError(existing.project.updatedAt);
+    }
+    await tx.store.put(validated);
+    await tx.done;
     return validated;
   }
 

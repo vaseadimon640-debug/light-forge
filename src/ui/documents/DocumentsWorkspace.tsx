@@ -13,6 +13,7 @@ import { buildQuickRfq, localize, RfqConflict, type QuickRfq, type RfqLanguage }
 import { openCompositionStore, type SavedComposition } from '@/storage/compositions';
 import {
   computeDocumentFingerprint,
+  computeRevisionContentKey,
   openDocumentStore,
   type DocumentRevisionMeta,
   type DocumentStatus,
@@ -208,6 +209,8 @@ export function DocumentsWorkspace() {
             setSelectedProjectId(SAMPLE_PROJECT_ID);
             setIsSampleFallback(true);
             setSelectedCompositionId('');
+            // Never leave the previous project's revisions on screen next to the sample.
+            await refreshRevisions(sample.id, historyScope);
             return;
           }
           setSnapshot(found);
@@ -264,10 +267,11 @@ export function DocumentsWorkspace() {
       setCompositions(loadedCompositions);
 
       const urlId = new URLSearchParams(window.location.search).get('rfqProject');
-      const targetId =
-        urlId && loadedProjects.some(p => p.id === urlId)
-          ? urlId
-          : loadedProjects[0]?.id ?? SAMPLE_PROJECT_ID;
+      const urlKnown = Boolean(urlId && loadedProjects.some(p => p.id === urlId));
+      const targetId = urlKnown && urlId ? urlId : loadedProjects[0]?.id ?? SAMPLE_PROJECT_ID;
+      if (urlId && !urlKnown) {
+        setNotice('Проект по ссылке не найден в этом браузере — открыт последний сохранённый проект.');
+      }
 
       await loadProjectById(targetId, loadedCompositions);
       if (active) setLoadingProjects(false);
@@ -403,7 +407,19 @@ export function DocumentsWorkspace() {
     setNotice('');
 
     try {
-      const revNumber = nextRevisionNum;
+      // The number is reserved atomically before rendering; another tab can no longer issue the same
+      // number for different content, and EN / 中文 copies of the same content share one revision.
+      const issuedAt = new Date().toISOString();
+      const reserveStore = await openDocumentStore();
+      let revNumber: number;
+      try {
+        revNumber = await reserveStore.reserveRevision(
+          snapshot.project.id,
+          computeRevisionContentKey(snapshot.project, attachedComposition, tier),
+        );
+      } finally {
+        reserveStore.close();
+      }
       const result =
         tier === 'detailed'
           ? await requestDetailedRfqPdf(
@@ -412,6 +428,7 @@ export function DocumentsWorkspace() {
               {
                 composition: attachedComposition,
                 revision: revNumber,
+                issuedAt,
                 releaseNote,
               },
               controller.signal,
@@ -430,7 +447,8 @@ export function DocumentsWorkspace() {
           projectCode: snapshot.project.code,
           tier,
           language,
-          status: 'draft',
+          // Same status as a PDF issued from the configurator: an issued document is ready to send.
+          status: 'ready',
           fingerprint: currentFingerprint,
           compositionId: attachedComposition?.id,
           compositionName: attachedComposition?.name,

@@ -1,4 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { chromium, type Browser } from 'playwright';
 import { localize, type QuickRfq, type RfqLanguage } from '../rfq/quick.ts';
 import { InvalidPhoto, type OriginalPhoto } from './project-photos.ts';
@@ -32,6 +34,49 @@ export async function closePdfBrowser(): Promise<void> {
   }
 }
 
+/**
+ * Chinese text must not depend on fonts installed on the server: a bare Linux host would print empty
+ * boxes. The PDF therefore embeds Noto Sans SC (SIL OFL 1.1, @fontsource/noto-sans-sc). The font files
+ * are served to the offline renderer from disk through a fixed fake origin; every other request stays
+ * blocked. Chromium only loads the unicode-range subsets the document actually uses.
+ */
+const fontOrigin = 'https://pdf-fonts.light-forge.invalid';
+const fontFamily = 'LF Noto Sans SC';
+const fontFilePattern = /^noto-sans-sc-[a-z0-9-]+-(400|700)-normal\.woff2$/;
+// A static directory keeps Next's file tracing limited to this package's font files.
+const fontDir = () => path.join(process.cwd(), 'node_modules/@fontsource/noto-sans-sc');
+let fontFaceCss: string | undefined;
+const fontCache = new Map<string, Buffer>();
+
+function embeddedFontFaces(): string {
+  if (fontFaceCss !== undefined) return fontFaceCss;
+  try {
+    fontFaceCss = ['400', '700'].map(weight => readFileSync(path.join(fontDir(), `${weight}.css`), 'utf8')
+      .replaceAll("font-family: 'Noto Sans SC'", `font-family: '${fontFamily}'`)
+      .replaceAll('font-display: swap', 'font-display: block')
+      // Keep only the woff2 source, served from the fake origin.
+      .replace(/src: url\(\.\/files\/([^)]+\.woff2)\) format\('woff2'\)(, url\([^)]+\) format\('woff'\))?/g,
+        (_match, file: string) => `src: url(${fontOrigin}/${file}) format('woff2')`)).join('\n');
+  } catch {
+    // Without the package the PDF still renders with system fonts; tests detect a missing CJK font.
+    fontFaceCss = '';
+  }
+  return fontFaceCss;
+}
+
+async function embeddedFontFile(name: string): Promise<Buffer | undefined> {
+  if (!fontFilePattern.test(name)) return undefined;
+  const cached = fontCache.get(name);
+  if (cached) return cached;
+  try {
+    const bytes = await readFile(path.join(process.cwd(), 'node_modules/@fontsource/noto-sans-sc/files', name));
+    fontCache.set(name, bytes);
+    return bytes;
+  } catch {
+    return undefined;
+  }
+}
+
 const escape = (text: string) => text.replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[character]!);
@@ -55,12 +100,13 @@ function html(model: QuickRfq, photos: OriginalPhoto[], language: RfqLanguage) {
   return `<!doctype html>
 <html lang="${language === 'zh' ? 'zh-CN' : 'en'}"><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src ${fontOrigin};">
 <title>${escape(model.title)} — LIGHT FORGE</title>
 <style>
+  ${embeddedFontFaces()}
   @page { size: A4; margin: 15mm 15mm 14mm; }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 9.2pt/1.35 Arial, "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif; color: #20282b; }
+  body { margin: 0; font: 9.2pt/1.35 "${fontFamily}", Arial, "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif; color: #20282b; }
   header { padding-bottom: 10pt; margin-bottom: 11pt; border-bottom: 2px solid #263c42; break-inside: avoid; }
   .brand { font-size: 9pt; font-weight: bold; letter-spacing: .15em; color: #284c57; margin: 0 0 5pt; }
   h1 { font-size: 20pt; line-height: 1.17; margin: 0 0 4pt; white-space: pre-line; overflow-wrap: anywhere; }
@@ -104,7 +150,21 @@ export async function renderRfqPdf(model: QuickRfq, photos: OriginalPhoto[], lan
     try { browser = await openBrowser(); } catch { throw new PdfUnavailable('Chromium is unavailable.'); }
     const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: 'block' });
     try {
-      await context.route('**/*', route => route.abort());
+      await context.route('**/*', async route => {
+        const url = route.request().url();
+        if (url.startsWith(`${fontOrigin}/`)) {
+          const bytes = await embeddedFontFile(url.slice(fontOrigin.length + 1));
+          if (bytes) {
+            await route.fulfill({
+              status: 200,
+              body: bytes,
+              headers: { 'Content-Type': 'font/woff2', 'Access-Control-Allow-Origin': '*' },
+            });
+            return;
+          }
+        }
+        await route.abort();
+      });
       const page = await context.newPage();
       await page.setContent(html(model, photos, language), { waitUntil: 'load', timeout: 20_000 });
       if (await page.locator('img').evaluateAll(images => images.some(image => (image as HTMLImageElement).naturalWidth === 0)))

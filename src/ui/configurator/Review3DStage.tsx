@@ -2,13 +2,18 @@
 
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { Component as ReactComponent, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveComposition } from '@/geometry/resolve';
 import type { Composition } from '@/geometry/schema';
 import type { RfqTier } from '@/rfq/detailed';
 import type { RfqLanguage } from '@/rfq/quick';
 import { openCompositionStore } from '@/storage/compositions';
-import { computeDocumentFingerprint, openDocumentStore } from '@/storage/documents';
+import {
+  computeDocumentFingerprint,
+  computeRevisionContentKey,
+  openDocumentStore,
+  RevisionLimitReached,
+} from '@/storage/documents';
 import type { ProjectSnapshot } from '@/storage/projects';
 import {
   AlertIcon,
@@ -26,6 +31,7 @@ import {
   type CameraPreset,
 } from '../geometry/helpers';
 import type { SelectionTarget } from '../geometry/Scene3D';
+import { SceneGuard } from '../geometry/SceneGuard';
 import {
   formatIssuePath,
   languageOptions,
@@ -50,22 +56,6 @@ const Scene3D = dynamic(() => import('../geometry/Scene3D').then((mod) => mod.Sc
     </div>
   ),
 });
-
-class SceneErrorBoundary extends ReactComponent<
-  { children: ReactNode; fallback: ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { children: ReactNode; fallback: ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-  render() {
-    return this.state.hasError ? this.props.fallback : this.props.children;
-  }
-}
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -174,10 +164,16 @@ export function Review3DStage({
     return visualMaterialPresets[0];
   }, [project.components]);
 
+  const saveFailedMessage =
+    'Проект не сохранён: проверьте выделенные поля или сохраните заново. Переход и выпуск PDF остановлены, чтобы документ совпадал с сохранённым проектом.';
+
   async function handleSafeNavigate(targetPath: string, key: string) {
     setNavBusy(key);
     try {
-      await onSaveProject();
+      if (!(await onSaveProject())) {
+        setPdfError(saveFailedMessage);
+        return;
+      }
       router.push(targetPath);
     } finally {
       setNavBusy(null);
@@ -187,7 +183,10 @@ export function Review3DStage({
   async function handleOpen3dStudio() {
     setOpening3d(true);
     try {
-      await onSaveProject();
+      if (!(await onSaveProject())) {
+        setPdfError(saveFailedMessage);
+        return;
+      }
       if (!linkedComposition) {
         try {
           const store = await openCompositionStore();
@@ -214,26 +213,38 @@ export function Review3DStage({
     setPdfStatus('loading');
     setPdfError(null);
     try {
-      await onSaveProject();
+      if (!(await onSaveProject())) {
+        setPdfStatus('error');
+        setPdfError(saveFailedMessage);
+        return;
+      }
       let blob: Blob;
       let filename: string;
       let revisionNum: number | undefined;
+      const issuedAt = new Date().toISOString();
 
+      // Reserve the number atomically before rendering, so the PDF and the history agree. If the
+      // history store is unavailable the PDF is issued without a number rather than as a false “v1”.
       try {
         const docStore = await openDocumentStore();
         try {
-          revisionNum = await docStore.nextRevisionNumber(project.id);
+          revisionNum = await docStore.reserveRevision(
+            project.id,
+            computeRevisionContentKey(project, linkedComposition, tier),
+          );
         } finally {
           docStore.close();
         }
-      } catch {
-        revisionNum = 1;
+      } catch (error) {
+        if (error instanceof RevisionLimitReached) throw error;
+        revisionNum = undefined;
       }
 
       if (tier === 'detailed') {
         const res = await requestDetailedRfqPdf(snapshot, language, {
           composition: linkedComposition,
           revision: revisionNum,
+          issuedAt,
           releaseNote: releaseNote.trim() || undefined,
         });
         blob = res.blob;
@@ -245,7 +256,7 @@ export function Review3DStage({
       }
 
       // Record issued revision cleanly in Document History store
-      try {
+      if (revisionNum !== undefined) try {
         const docStore = await openDocumentStore();
         try {
           await docStore.saveRevision({
@@ -255,7 +266,7 @@ export function Review3DStage({
             tier,
             language,
             status: 'ready',
-            revision: revisionNum ?? 1,
+            revision: revisionNum,
             fingerprint: computeDocumentFingerprint(project, linkedComposition, tier, language),
             compositionId: linkedComposition?.id,
             compositionName: linkedComposition?.name,
@@ -388,14 +399,7 @@ export function Review3DStage({
         </div>
 
         <div className="lfw-3d-viewport" id="lfw-stage6-3d-viewport">
-          <SceneErrorBoundary
-            fallback={
-              <div className="lfw-3d-placeholder">
-                <LayersIcon size={22} />
-                <span>3D-сцена недоступна в текущем WebGL-контексте — откройте 3D Studio или выпустите PDF.</span>
-              </div>
-            }
-          >
+          <SceneGuard className="lfw-3d-placeholder">
             <Scene3D
               resolved={preview3d.resolved}
               selection={selection}
@@ -409,7 +413,7 @@ export function Review3DStage({
               showRoomPlanes={true}
               captureRef={captureRef}
             />
-          </SceneErrorBoundary>
+          </SceneGuard>
         </div>
 
         <div className="lfw-3d-legend">

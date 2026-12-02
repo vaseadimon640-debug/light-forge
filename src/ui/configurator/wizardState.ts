@@ -64,9 +64,14 @@ export type WizardHistory = {
   past: Project[];
   present: Project;
   future: Project[];
+  /** Field key and time of the last commit, used to merge consecutive keystrokes into one undo step. */
+  lastKey?: string;
+  lastAt?: number;
 };
 
 const MAX_HISTORY = 40;
+/** Edits of the same field within this window form a single undo step (typing a name is one step). */
+export const COALESCE_WINDOW_MS = 1200;
 
 export function createWizardHistory(initial: Project): WizardHistory {
   return { past: [], present: initial, future: [] };
@@ -75,13 +80,25 @@ export function createWizardHistory(initial: Project): WizardHistory {
 export function commitWizardProject(
   history: WizardHistory,
   nextProject: Project,
+  coalesceKey?: string,
+  now: number = Date.now(),
 ): WizardHistory {
   if (history.present === nextProject) return history;
+  if (
+    coalesceKey &&
+    history.lastKey === coalesceKey &&
+    history.lastAt !== undefined &&
+    now - history.lastAt < COALESCE_WINDOW_MS &&
+    history.past.length > 0
+  ) {
+    return { ...history, present: nextProject, future: [], lastAt: now };
+  }
   const nextPast = [...history.past, history.present].slice(-MAX_HISTORY);
   return {
     past: nextPast,
     present: nextProject,
     future: [],
+    ...(coalesceKey ? { lastKey: coalesceKey, lastAt: now } : {}),
   };
 }
 
@@ -103,6 +120,20 @@ export function redoWizardHistory(history: WizardHistory): WizardHistory {
     present: next,
     future: history.future.slice(1),
   };
+}
+
+/**
+ * Original photo blobs for the current project version. Blobs live in a session pool that is never
+ * pruned by undo/redo, so restoring a removed photo also restores its original bytes, and the saved
+ * snapshot always carries exactly the blobs of the photos it references.
+ */
+export function originalsForProject(project: Project, pool: Readonly<Record<string, Blob>>): Record<string, Blob> {
+  const originals: Record<string, Blob> = {};
+  for (const photo of project.photos) {
+    const blob = Object.hasOwn(pool, photo.id) ? pool[photo.id] : undefined;
+    if (blob) originals[photo.id] = blob;
+  }
+  return originals;
 }
 
 export type AttachedDrawing = {

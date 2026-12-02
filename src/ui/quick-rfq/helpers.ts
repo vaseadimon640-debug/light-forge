@@ -498,13 +498,14 @@ export async function requestQuickRfqPdf(
 export async function requestDetailedRfqText(
   snapshot: ProjectSnapshot,
   language: RfqLanguage,
-  options?: { composition?: Composition; revision?: number; releaseNote?: string },
+  options?: { composition?: Composition; revision?: number; releaseNote?: string; issuedAt?: string },
   signal?: AbortSignal,
 ): Promise<{ language: RfqLanguage; text: string }> {
   const payload = {
     project: snapshot.project,
     ...(options?.composition ? { composition: options.composition } : {}),
     ...(options?.revision ? { revision: options.revision } : {}),
+    ...(options?.issuedAt ? { issuedAt: options.issuedAt } : {}),
     ...(options?.releaseNote?.trim() ? { releaseNote: options.releaseNote.trim() } : {}),
   };
   const response = await fetch(`/api/rfq/detailed?format=text&lang=${encodeURIComponent(language)}`, {
@@ -522,7 +523,7 @@ export async function requestDetailedRfqText(
 export async function requestDetailedRfqPdf(
   snapshot: ProjectSnapshot,
   language: RfqLanguage,
-  options?: { composition?: Composition; revision?: number; releaseNote?: string },
+  options?: { composition?: Composition; revision?: number; releaseNote?: string; issuedAt?: string },
   signal?: AbortSignal,
 ): Promise<{ blob: Blob; filename: string }> {
   const form = new FormData();
@@ -530,6 +531,7 @@ export async function requestDetailedRfqPdf(
     project: snapshot.project,
     ...(options?.composition ? { composition: options.composition } : {}),
     ...(options?.revision ? { revision: options.revision } : {}),
+    ...(options?.issuedAt ? { issuedAt: options.issuedAt } : {}),
     ...(options?.releaseNote?.trim() ? { releaseNote: options.releaseNote.trim() } : {}),
   };
   form.set('input', JSON.stringify(payload));

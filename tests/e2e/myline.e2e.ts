@@ -240,6 +240,65 @@ test('MYLINE: “Edit in 3D Studio” opens an unsaved draft and never links the
   }
 });
 
+test('wizard reliability: id in URL survives reload, last edit survives leaving, two tabs never overwrite each other', async () => {
+  const context = await newContext(desktop);
+  try {
+    const page = await context.newPage();
+    const errors = watchErrors(page);
+    await loadMyline(page);
+    await page.waitForURL(/\/configure\?rfqProject=/);
+    const url = page.url();
+
+    // Reload reopens the same project instead of an empty draft.
+    await page.reload();
+    await page.getByText('Сохранено', { exact: true }).first().waitFor({ timeout: 15_000 });
+    await openStep(page, 'dimensions');
+    const name = page.getByLabel('Название проекта / модели');
+    assert.equal(await name.inputValue(), 'MYLINE');
+
+    // An edit followed immediately by leaving the wizard is not lost.
+    await name.fill('MYLINE last edit');
+    await page.locator('a[href="/projects"]').first().click();
+    await page.waitForURL(/\/projects/);
+    // The library lists the edited name: the change was saved while leaving the wizard.
+    await page.getByText('MYLINE last edit').first().waitFor({ timeout: 15_000 });
+    await page.goto(url);
+    await page.getByText('Сохранено', { exact: true }).first().waitFor({ timeout: 15_000 });
+    await openStep(page, 'dimensions');
+    assert.equal(await page.getByLabel('Название проекта / модели').inputValue(), 'MYLINE last edit');
+
+    // Two tabs: the later, stale tab is stopped instead of overwriting the other tab's save.
+    const other = await context.newPage();
+    await other.goto(url);
+    await other.getByText('Сохранено', { exact: true }).first().waitFor({ timeout: 15_000 });
+    await page.getByLabel('Название проекта / модели').fill('Saved in tab A');
+    await page.getByText('Сохранено', { exact: true }).first().waitFor({ timeout: 15_000 });
+    await openStep(other, 'dimensions');
+    await other.getByLabel('Название проекта / модели').fill('Stale tab B');
+    await other.getByText('Изменён в другой вкладке').first().waitFor({ timeout: 15_000 });
+    await other.getByRole('button', { name: 'Открыть сохранённую версию' }).click();
+    await other.getByText('Сохранено', { exact: true }).first().waitFor({ timeout: 15_000 });
+    await openStep(other, 'dimensions');
+    assert.equal(await other.getByLabel('Название проекта / модели').inputValue(), 'Saved in tab A');
+
+    // The EN/中文 and the English copy of the same content share one revision number.
+    await openStep(page, 'studio3d');
+    const filenames: string[] = [];
+    for (const language of ['EN + 中文', 'EN']) {
+      await page.getByRole('button', { name: language, exact: true }).click();
+      const download = page.waitForEvent('download', { timeout: 60_000 });
+      await page.getByRole('button', { name: /Сформировать и скачать/ }).click();
+      filenames.push((await download).suggestedFilename());
+    }
+    const revisions = filenames.map(item => /-v(\d+)-/.exec(item)?.[1]);
+    assert.ok(revisions[0], `revision in ${filenames[0]}`);
+    assert.equal(revisions[1], revisions[0], `same content keeps one revision: ${filenames.join(', ')}`);
+    assert.deepEqual(errors, [], 'console is clean');
+  } finally {
+    await context.close();
+  }
+});
+
 test('MYLINE on a 375 px phone: wizard fits the screen and the 3D preview renders', async () => {
   const context = await newContext(phone, true);
   try {

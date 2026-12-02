@@ -37,6 +37,7 @@ import {
 } from './helpers';
 import { LevelsSummaryTab } from './LevelsSummaryTab';
 import type { SelectionTarget } from './Scene3D';
+import { SceneGuard } from './SceneGuard';
 import { SceneOutliner } from './SceneOutliner';
 import './geometry.css';
 
@@ -673,20 +674,22 @@ export function GeometryWorkspace() {
               </div>
 
               {activeResolved && (
-                <Scene3D
-                  resolved={activeResolved}
-                  selection={selection}
-                  onSelect={handleSelect3D}
-                  cameraPreset={cameraPreset}
-                  cameraTrigger={cameraTrigger}
-                  materialPreset={materialPreset}
-                  lightMode={lightMode}
-                  showAxes={showAxes}
-                  showDimensions={showDimensions}
-                  showRoomPlanes={showRoomPlanes}
-                  compactViewport={compactViewport}
-                  captureRef={captureRef}
-                />
+                <SceneGuard>
+                  <Scene3D
+                    resolved={activeResolved}
+                    selection={selection}
+                    onSelect={handleSelect3D}
+                    cameraPreset={cameraPreset}
+                    cameraTrigger={cameraTrigger}
+                    materialPreset={materialPreset}
+                    lightMode={lightMode}
+                    showAxes={showAxes}
+                    showDimensions={showDimensions}
+                    showRoomPlanes={showRoomPlanes}
+                    compactViewport={compactViewport}
+                    captureRef={captureRef}
+                  />
+                </SceneGuard>
               )}
             </div>
 

@@ -63,6 +63,34 @@
   color: var(--success);
 }
 
+.lfw-save-badge--error {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+
+.lfw-conflict-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 12px clamp(16px, 4vw, 40px) 0;
+  padding: 12px 14px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.lfw-loading {
+  margin: 48px auto;
+  text-align: center;
+  color: var(--ink-muted);
+}
+
 .lfw-topbar-actions {
   display: flex;
   align-items: center;

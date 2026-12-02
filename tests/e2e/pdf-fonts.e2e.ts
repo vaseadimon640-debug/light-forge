@@ -18,6 +18,15 @@ test('bilingual MYLINE PDF embeds a font that actually carries the Chinese glyph
     pdf.embeddedFonts.some(name => cjkFontPattern.test(name)),
     `a CJK-capable font must be embedded; found: ${pdf.embeddedFonts.join(', ') || 'none'}`,
   );
+  // The bundled Noto Sans SC must be used, not whatever CJK font the host happens to have installed.
+  assert.ok(
+    pdf.embeddedFonts.some(name => /NotoSansSC/i.test(name)),
+    `the bundled Noto Sans SC must be embedded; found: ${pdf.embeddedFonts.join(', ')}`,
+  );
+  assert.ok(
+    !pdf.embeddedFonts.some(name => /YaHei|PingFang|SimSun|SimHei|DengXian/i.test(name)),
+    `no host system CJK font may be used; found: ${pdf.embeddedFonts.join(', ')}`,
+  );
   // Chinese strings that the MYLINE RFQ always prints (title, unknown marker, component names).
   for (const phrase of ['待制造商确认', '大弧', '小弧'])
     for (const char of phrase) assert.ok(pdf.mappedText.includes(char), `glyph for “${char}” (${phrase}) is mapped in the PDF`);
