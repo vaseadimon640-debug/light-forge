@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { after, before, test } from 'node:test';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { cjkFontPattern, inspectPdf } from './pdf-inspect.ts';
+
+/**
+ * End-to-end MYLINE scenario against a running production build (see scripts/e2e.ts):
+ * 4 arcs, ceiling 5750 mm, tabletop unknown, 3D preview on desktop and phone,
+ * bilingual EN/中文 Detailed RFQ PDF, and reopening the saved project.
+ */
+const baseUrl = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3210';
+const routes = ['/dashboard', '/', '/configure', '/search', '/geometry', '/documents', '/projects', '/settings'];
+const desktop = { width: 1440, height: 900 };
+const phone = { width: 375, height: 812 };
+
+let browser: Browser;
+before(async () => { browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); });
+after(async () => { await browser?.close(); });
+
+/** Collects uncaught page errors and console errors so every test can assert a clean console. */
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(`pageerror: ${error.message}`));
+  page.on('console', message => { if (message.type() === 'error') errors.push(`console: ${message.text()}`); });
+  return errors;
+}
+
+async function newContext(viewport: { width: number; height: number }, mobile = false): Promise<BrowserContext> {
+  return browser.newContext({
+    baseURL: baseUrl,
+    viewport,
+    acceptDownloads: true,
+    locale: 'ru-RU',
+    ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}),
+  });
+}
+
+async function loadMyline(page: Page) {
+  await page.goto('/configure');
+  await page.getByRole('button', { name: /Загрузить тестовый проект MYLINE/ }).click();
+  await page.getByText('Сохранено', { exact: true }).first().waitFor({ timeout: 15_000 });
+}
+
+async function openStep(page: Page, id: 'upload' | 'dimensions' | 'materials' | 'lighting' | 'installation' | 'studio3d') {
+  await page.locator(`#lfw-step-${id}`).click();
+  await page.locator(`#lfw-step-${id}[aria-current="step"]`).waitFor();
+}
+
+/** Waits until the WebGL canvas has actually drawn something besides a flat background. */
+async function assertSceneRendered(page: Page) {
+  const canvas = page.locator('canvas').first();
+  await canvas.waitFor({ state: 'visible', timeout: 20_000 });
+  const box = await canvas.boundingBox();
+  assert.ok(box && box.width > 200 && box.height > 150, `3D canvas has a usable size (${box?.width}×${box?.height})`);
+  await canvas.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => {
+    const source = document.querySelector('canvas');
+    if (!source || !source.width || !source.height) return false;
+    const probe = document.createElement('canvas');
+    probe.width = 64; probe.height = 64;
+    const context = probe.getContext('2d');
+    if (!context) return false;
+    context.drawImage(source, 0, 0, 64, 64);
+    const { data } = context.getImageData(0, 0, 64, 64);
+    const colours = new Set<number>();
+    for (let i = 0; i < data.length; i += 4) colours.add((data[i] >> 3) << 10 | (data[i + 1] >> 3) << 5 | data[i + 2] >> 3);
+    return colours.size > 12;
+  }, undefined, { timeout: 20_000 });
+}
+
+async function assertNoHorizontalScroll(page: Page, label: string) {
+  const { scroll, client } = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  assert.ok(scroll <= client + 1, `${label}: page scrolls horizontally (${scroll} > ${client})`);
+}
+
+/** Extracts the JSON `input` field from the multipart body the UI sends to the RFQ API. */
+function multipartInput(body: Buffer): unknown {
+  const text = body.toString('utf8');
+  const match = /name="input"\r\n(?:[^\r\n]*\r\n)*\r\n([\s\S]*?)\r\n--/.exec(text);
+  assert.ok(match, 'RFQ request carries the project snapshot in the `input` field');
+  return JSON.parse(match[1]);
+}
+
+test('every workspace loads without errors or horizontal scroll on desktop and phone', async () => {
+  for (const [viewport, mobile] of [[desktop, false], [phone, true]] as const) {
+    const context = await newContext(viewport, mobile);
+    try {
+      for (const route of routes) {
+        const page = await context.newPage();
+        const errors = watchErrors(page);
+        const response = await page.goto(route, { waitUntil: 'networkidle' });
+        assert.equal(response?.status(), 200, `${route} responds 200`);
+        await page.locator('main').first().waitFor();
+        await assertNoHorizontalScroll(page, `${route} @${viewport.width}px`);
+        assert.deepEqual(errors, [], `${route} @${viewport.width}px console is clean`);
+        await page.close();
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test('MYLINE: 4 arcs, unknown tabletop, desktop 3D, bilingual PDF and reopening', async () => {
+  const context = await newContext(desktop);
+  try {
+    const page = await context.newPage();
+    const errors = watchErrors(page);
+    await loadMyline(page);
+
+    // Dimensions: two arc components, two of each.
+    await openStep(page, 'dimensions');
+    await page.getByText('Large arc / 大弧 ×2').first().waitFor();
+    await page.getByText('Small arc / 小弧 ×2').first().waitFor();
+
+    // Materials: Solid Brass and Genuine Leather stay separate materials; Strict Materials present.
+    await openStep(page, 'materials');
+    await page.getByText('NO MATERIAL SUBSTITUTIONS', { exact: false }).first().waitFor();
+
+    // Installation: ceiling 5750 mm, four placements, tabletop unknown, no invented suspension length.
+    await openStep(page, 'installation');
+    await page.getByText('Высота столешницы не задана').first().waitFor();
+    const main = page.locator('main');
+    for (const [index, height] of ['900', '950', '1250', '1500'].entries())
+      await main.getByText(`#${index + 1} · ${height}`).first().waitFor();
+    assert.equal(await page.getByText('Длина подвеса не зафиксирована').count(), 4, 'all four suspensions stay unresolved');
+    assert.equal(await page.getByText('Потолок · 5750 мм').count(), 1, 'ceiling 5750 mm on the elevation diagram');
+
+    // 3D and RFQ.
+    await openStep(page, 'studio3d');
+    await page.getByText('Элементов в сцене:', { exact: false }).first().waitFor();
+    assert.match(await page.locator('main').innerText(), /Элементов в сцене:\s*4/);
+    await assertSceneRendered(page);
+
+    let rfqBody: Buffer | null = null;
+    await page.route('**/api/rfq/detailed**', async route => {
+      rfqBody = route.request().postDataBuffer();
+      await route.continue();
+    });
+    const downloadPromise = page.waitForEvent('download', { timeout: 60_000 });
+    await page.getByRole('button', { name: /Сформировать и скачать/ }).click();
+    const download = await downloadPromise;
+    assert.match(download.suggestedFilename(), /^MYLINE-detailed-rfq-v\d+-en-zh\.pdf$/);
+    const pdf = inspectPdf(await readFile(await download.path()));
+    assert.ok(pdf.isPdf, 'download is a PDF');
+    assert.ok(pdf.embeddedFonts.some(name => cjkFontPattern.test(name)), `CJK font embedded (${pdf.embeddedFonts.join(', ')})`);
+    assert.ok(pdf.cjkCharacterCount >= 30, `Chinese body text present (${pdf.cjkCharacterCount} glyphs)`);
+    await page.getByText('PDF сформирован', { exact: false }).first().waitFor();
+
+    // The same snapshot rendered as text: what the factory reads.
+    assert.ok(rfqBody, 'PDF request was captured');
+    const input = multipartInput(rfqBody) as { project: { photos: unknown[] } };
+    const textResponse = await context.request.post('/api/rfq/detailed?format=text&lang=en-zh', { data: input });
+    assert.equal(textResponse.status(), 200);
+    const { text } = await textResponse.json() as { text: string };
+    assert.match(text, /5750/, 'ceiling height is in the RFQ');
+    for (const height of ['900', '950', '1250', '1500']) assert.match(text, new RegExp(`\\b${height}\\b`), `placement ${height} mm is in the RFQ`);
+    const tabletopLine = text.split('\n').find(line => /Tabletop/i.test(line));
+    assert.ok(tabletopLine, 'tabletop row is present');
+    assert.match(tabletopLine, /To be confirmed/i, `tabletop stays unknown: “${tabletopLine}”`);
+    assert.doesNotMatch(text, /cut length[^\n]*\d+\s*mm/i, 'no suspension cut length is invented without a tabletop level');
+    assert.match(text, /Solid brass/i);
+    assert.match(text, /leather/i);
+    assert.match(text, /NO MATERIAL SUBSTITUTIONS|substitut/i);
+    assert.match(text, /待制造商确认/);
+
+    // Reopen the saved project in a fresh page from the navigation link.
+    const href = await page.locator('a[href*="rfqProject="]').first().getAttribute('href');
+    assert.ok(href, 'navigation offers the last project');
+    const reopened = await context.newPage();
+    const reopenErrors = watchErrors(reopened);
+    await reopened.goto(href);
+    await reopened.getByText('Сохранено', { exact: true }).first().waitFor({ timeout: 15_000 });
+    assert.match(await reopened.locator('.lfw-shell, main').first().innerText(), /MYLINE/);
+    await openStep(reopened, 'installation');
+    await reopened.getByText('Потолок · 5750 мм').first().waitFor();
+    await reopened.getByText('Высота столешницы не задана').first().waitFor();
+
+    assert.deepEqual([...errors, ...reopenErrors], [], 'console is clean through the scenario');
+  } finally {
+    await context.close();
+  }
+});
+
+test('MYLINE on a 375 px phone: wizard fits the screen and the 3D preview renders', async () => {
+  const context = await newContext(phone, true);
+  try {
+    const page = await context.newPage();
+    const errors = watchErrors(page);
+    await loadMyline(page);
+    for (const step of ['dimensions', 'materials', 'lighting', 'installation', 'studio3d'] as const) {
+      await openStep(page, step);
+      await assertNoHorizontalScroll(page, `step ${step} @375px`);
+    }
+    await assertSceneRendered(page);
+    assert.deepEqual(errors, [], 'console is clean on the phone');
+  } finally {
+    await context.close();
+  }
+});
