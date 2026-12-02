@@ -36,10 +36,12 @@ import {
   type LightVisualMode,
 } from './helpers';
 import { LevelsSummaryTab } from './LevelsSummaryTab';
-import type { SelectionTarget } from './Scene3D';
+import type { SceneMode, SelectionTarget } from './Scene3D';
 import { routes } from '../routes';
 import { SceneGuard } from './SceneGuard';
 import { SceneOutliner } from './SceneOutliner';
+import { componentLooksFromProject } from './visual/looks';
+import { createMyline } from '@/domain/myline';
 import './geometry.css';
 
 /** Adds a light caption strip under a 3D snapshot (bilingual, for the factory). */
@@ -99,10 +101,8 @@ const cameraButtons: { id: CameraPreset; label: string }[] = [
 export function GeometryWorkspace() {
   const [composition, setComposition] = useState<Composition>(() => createMylineComposition());
   const [activeTab, setActiveTab] = useState<InspectorTab>('elements');
-  const [selection, setSelection] = useState<SelectionTarget>(() => ({
-    kind: 'element',
-    id: 'mount-1',
-  }));
+  // Nothing is highlighted until the user picks a piece: the showcase opens on the clean picture.
+  const [selection, setSelection] = useState<SelectionTarget>(null);
   const [selectedElementId, setSelectedElementId] = useState<string>('mount-1');
   const [selectedCanopyId, setSelectedCanopyId] = useState<string | null>(null);
   const [selectedSuspensionId, setSelectedSuspensionId] = useState<string | null>(null);
@@ -110,13 +110,16 @@ export function GeometryWorkspace() {
   // Viewport presentation controls (strictly visual — never mutate canonical geometry data)
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('iso');
   const [cameraTrigger, setCameraTrigger] = useState<number>(0);
-  const [materialId, setMaterialId] = useState<string>('satinBrass');
-  const [lightMode, setLightMode] = useState<LightVisualMode>('auto');
+  // 'project' = each piece shows the finish recorded in the project.
+  const [materialId, setMaterialId] = useState<string>('project');
+  const lightMode: LightVisualMode = 'auto';
+  const [sceneMode, setSceneMode] = useState<SceneMode>('showcase');
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(false);
   const [showAxes, setShowAxes] = useState<boolean>(true);
   const [showDimensions, setShowDimensions] = useState<boolean>(true);
   const [showRoomPlanes, setShowRoomPlanes] = useState<boolean>(true);
   const [compactViewport, setCompactViewport] = useState<boolean>(false);
-  const [outlinerOpen, setOutlinerOpen] = useState<boolean>(true);
+  const [outlinerOpen, setOutlinerOpen] = useState<boolean>(false);
   const [mobilePane, setMobilePane] = useState<'scene' | 'outliner' | 'inspector'>('scene');
 
   // Linked RFQ projects + Server API verification & IndexedDB storage
@@ -233,12 +236,20 @@ export function GeometryWorkspace() {
   const activeIssues = localResult.issues.length > 0 ? localResult.issues : apiIssues;
   const compNameErr = activeIssues.find(issue => issue.path.length === 1 && issue.path[0] === 'name')?.message;
 
-  const materialPreset =
-    visualMaterialPresets.find(preset => preset.id === materialId) ?? visualMaterialPresets[0];
+  const finishOverride = visualMaterialPresets.find(preset => preset.id === materialId);
+  const materialPreset = finishOverride ?? visualMaterialPresets[0];
+
+  // Light direction, CCT and straps come from the linked project (or the MYLINE example).
+  const looks = useMemo(() => {
+    const linked = composition.projectId ? projects.find(p => p.id === composition.projectId) : undefined;
+    if (linked) return componentLooksFromProject(linked);
+    return composition.id === 'myline-example' ? componentLooksFromProject(createMyline()) : {};
+  }, [composition.id, composition.projectId, projects]);
 
   const handleSelect3D = useCallback((target: SelectionTarget) => {
     setSelection(target);
     if (!target) return;
+    setInspectorOpen(true);
     if (target.kind === 'element') {
       setSelectedElementId(target.id);
       setActiveTab('elements');
@@ -259,7 +270,7 @@ export function GeometryWorkspace() {
       setSelectedElementId(firstEl);
       setSelectedCanopyId(next.canopies[0]?.id ?? null);
       setSelectedSuspensionId(next.suspensions[0]?.id ?? null);
-      setSelection(firstEl ? { kind: 'element', id: firstEl } : null);
+      setSelection(null);
       setApiIssues([]);
       setApiStatus({ state: 'idle', message: '' });
       setCameraPreset('iso');
@@ -480,58 +491,85 @@ export function GeometryWorkspace() {
     <div className="lfg-root">
       {/* Top Bar */}
       <header className="lfg-topbar lf-studio-topbar">
-        <div className="lfg-brand-wrap">
-          <span className="lfg-brand-mark" aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <circle cx="12" cy="12" r="7.5" />
-              <path d="M12 2.5v3M12 18.5v3M8 12h8" />
-            </svg>
-          </span>
-          <div>
-            <div className="lfg-brand-title">LIGHT FORGE</div>
-          </div>
+        <div className="lfg-title-wrap">
+          <h1 className="lfg-title">{composition.name || '3D Studio'}</h1>
+          <span className="lfg-title-sub">3D Studio</span>
         </div>
 
         <div className="lfg-actions">
           <button
             id="lfg-toggle-outliner"
             type="button"
-            className={`lfg-btn lfg-btn--sm${outlinerOpen ? ' lfg-btn--active' : ''}`}
+            className={`lfg-btn lfg-btn--sm lfg-btn--quiet${outlinerOpen ? ' lfg-btn--active' : ''}`}
             aria-pressed={outlinerOpen}
             onClick={() => setOutlinerOpen(v => !v)}
           >
-            Структура ({totalStructureCount})
+            Структура <span className="lfg-count">{totalStructureCount}</span>
           </button>
           <button
-            id="lfg-preset-myline"
+            id="lfg-toggle-inspector"
             type="button"
-            className="lfg-btn lfg-btn--brass lfg-btn--sm"
-            onClick={() => loadComposition(createMylineComposition(), 'Загружена композиция MYLINE (4 дуги)', null)}
+            className={`lfg-btn lfg-btn--sm lfg-btn--quiet${inspectorOpen ? ' lfg-btn--active' : ''}`}
+            aria-pressed={inspectorOpen}
+            onClick={() => setInspectorOpen(v => !v)}
           >
-            MYLINE (4 дуги)
+            Свойства
           </button>
-          <button
-            id="lfg-preset-example"
-            type="button"
-            className="lfg-btn lfg-btn--sm"
-            onClick={() =>
-              loadComposition(
-                createGeometryExample(),
-                'Загружен инженерный пример (кольцо, дуга, линейный, трос, ремень)',
-                null,
-              )
-            }
-          >
-            Инженерный пример
-          </button>
-          <button
-            id="lfg-capture-png-btn"
-            type="button"
-            className="lfg-btn lfg-btn--sm"
-            onClick={() => void handleCapturePng()}
-          >
-            Снимок PNG для RFQ
-          </button>
+          <details className="lfg-menu">
+            <summary className="lfg-btn lfg-btn--sm lfg-btn--quiet" aria-label="Ещё действия">⋯</summary>
+            <div className="lfg-menu-list" role="menu">
+              <button
+                id="lfg-library-btn"
+                type="button"
+                role="menuitem"
+                onClick={event => {
+                  (event.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open');
+                  setLibraryOpen(true);
+                  void refreshLibrary();
+                }}
+              >
+                Мои композиции…
+              </button>
+              <button
+                id="lfg-capture-png-btn"
+                type="button"
+                role="menuitem"
+                onClick={event => {
+                  (event.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open');
+                  void handleCapturePng();
+                }}
+              >
+                Снимок PNG для фабрики
+              </button>
+              <hr />
+              <button
+                id="lfg-preset-myline"
+                type="button"
+                role="menuitem"
+                onClick={event => {
+                  (event.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open');
+                  loadComposition(createMylineComposition(), 'Загружен пример MYLINE (4 дуги)', null);
+                }}
+              >
+                Пример: MYLINE
+              </button>
+              <button
+                id="lfg-preset-example"
+                type="button"
+                role="menuitem"
+                onClick={event => {
+                  (event.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open');
+                  loadComposition(
+                    createGeometryExample(),
+                    'Загружен инженерный пример (кольцо, дуга, линейный, трос, ремень)',
+                    null,
+                  );
+                }}
+              >
+                Пример: инженерный
+              </button>
+            </div>
+          </details>
           <button
             id="lfg-save-btn"
             type="button"
@@ -539,17 +577,6 @@ export function GeometryWorkspace() {
             onClick={() => void handleSave(false)}
           >
             Сохранить
-          </button>
-          <button
-            id="lfg-library-btn"
-            type="button"
-            className="lfg-btn lfg-btn--sm"
-            onClick={() => {
-              setLibraryOpen(true);
-              void refreshLibrary();
-            }}
-          >
-            Композиции
           </button>
         </div>
       </header>
@@ -594,6 +621,7 @@ export function GeometryWorkspace() {
       <main
         className="lfg-workspace lfg-workspace--three-pane"
         data-outliner={outlinerOpen ? 'open' : 'collapsed'}
+        data-inspector={inspectorOpen ? 'open' : 'closed'}
         data-mobile-pane={mobilePane}
       >
         <SceneOutliner
@@ -662,15 +690,24 @@ export function GeometryWorkspace() {
         <section className="lfg-viewport-pane" aria-label="Интерактивный 3D-просмотр">
           <div className="lfg-canvas-wrap">
             <div className="lfg-canvas-stage">
-              {/* Top floating camera & overlay controls */}
-              <div className="lfg-hud-top">
-                <div className="lfg-hud-group" role="group" aria-label="Виды камеры">
+              {/* Honest corner note: what in the picture is drawn rather than known. */}
+              {sceneMode === 'showcase' && (hasEnvelope || hasUnknownTabletop) && (
+                <div className="lfg-scene-note" role="note">
+                  {hasEnvelope ? 'Форма по габариту и расстановка — оценка' : 'Расстановка — оценка'}
+                  {hasUnknownTabletop && <span> · высота стола не задана</span>}
+                </div>
+              )}
+
+              {/* One floating toolbar: view, drawing mode, finish */}
+              <div className="lfg-dock" role="toolbar" aria-label="Вид 3D">
+                <div className="lfg-dock-group" role="group" aria-label="Виды камеры">
                   {cameraButtons.map(btn => (
                     <button
                       key={btn.id}
                       id={`lfg-cam-${btn.id}`}
                       type="button"
-                      className={`lfg-btn lfg-btn--sm${cameraPreset === btn.id ? ' lfg-btn--active' : ''}`}
+                      className={`lfg-dock-btn${cameraPreset === btn.id ? ' lfg-dock-btn--active' : ''}`}
+                      aria-pressed={cameraPreset === btn.id}
                       onClick={() => {
                         setCameraPreset(btn.id);
                         setCameraTrigger(t => t + 1);
@@ -680,8 +717,44 @@ export function GeometryWorkspace() {
                     </button>
                   ))}
                 </div>
+                <span className="lfg-dock-sep" aria-hidden="true" />
+                <button
+                  id="lfg-toggle-drawing"
+                  type="button"
+                  className={`lfg-dock-btn${sceneMode === 'drawing' ? ' lfg-dock-btn--active' : ''}`}
+                  aria-pressed={sceneMode === 'drawing'}
+                  onClick={() => setSceneMode(mode => (mode === 'drawing' ? 'showcase' : 'drawing'))}
+                >
+                  Чертёж
+                </button>
+                <span className="lfg-dock-sep" aria-hidden="true" />
+                <details className="lfg-menu lfg-menu--up">
+                  <summary className="lfg-dock-btn" aria-label={`Отделка: ${finishOverride?.label ?? 'как в проекте'}`}>
+                    <span className="lfg-swatch lfg-swatch--mini" style={{ background: finishOverride?.swatch ?? 'conic-gradient(#c9a45c, #dcdfe1, #2a2c2e, #c9a45c)' }} aria-hidden="true" />
+                    Отделка
+                  </summary>
+                  <div className="lfg-menu-list lfg-menu-list--swatches" role="group" aria-label="Визуальная отделка модели">
+                    <button type="button" aria-pressed={!finishOverride} onClick={() => setMaterialId('project')}>
+                      Как в проекте
+                    </button>
+                    {visualMaterialPresets.map(preset => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={preset.id === materialPreset.id}
+                        onClick={() => setMaterialId(preset.id)}
+                      >
+                        <span className="lfg-swatch lfg-swatch--mini" style={{ background: preset.swatch }} aria-hidden="true" />
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              </div>
 
-                <div className="lfg-hud-group" role="group" aria-label="Слои визуализации">
+              {sceneMode === 'drawing' && (
+              <div className="lfg-hud-top">
+                <div className="lfg-hud-group" role="group" aria-label="Слои чертежа">
                   <button
                     id="lfg-toggle-axes"
                     type="button"
@@ -711,6 +784,7 @@ export function GeometryWorkspace() {
                   </button>
                 </div>
               </div>
+              )}
 
               {activeResolved && (
                 <SceneGuard>
@@ -727,12 +801,16 @@ export function GeometryWorkspace() {
                     showRoomPlanes={showRoomPlanes}
                     compactViewport={compactViewport}
                     captureRef={captureRef}
+                    looks={looks}
+                    mode={sceneMode}
+                    finishOverride={finishOverride}
                   />
                 </SceneGuard>
               )}
             </div>
 
-            {/* Bottom engineering accuracy caveat (floats on desktop, docks cleanly below canvas on mobile) */}
+            {/* Engineering caveat: drawing mode only */}
+            {sceneMode === 'drawing' && (
             <div className="lfg-hud-bottom">
               <div className="lfg-cad-notice">
                 <strong>Предпросмотр геометрии (мм)</strong> · Не является производственным CAD-чертежом.
@@ -750,54 +828,24 @@ export function GeometryWorkspace() {
                 </button>
               )}
             </div>
-          </div>
-
-          {/* Bottom Material & Light Direction Visual Bar */}
-          <div className="lfg-material-bar">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
-              <span className="lfg-hint" style={{ fontWeight: 600 }}>Отделка (3D):</span>
-              <div className="lfg-swatches" role="group" aria-label="Визуальная отделка модели">
-                {visualMaterialPresets.map(preset => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className={`lfg-swatch${preset.id === materialPreset.id ? ' lfg-swatch--active' : ''}`}
-                    style={{ background: preset.swatch }}
-                    title={preset.label}
-                    aria-label={preset.label}
-                    aria-pressed={preset.id === materialPreset.id}
-                    onClick={() => setMaterialId(preset.id)}
-                  />
-                ))}
-              </div>
-              <span className="lfg-hint">{materialPreset.label}</span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-              <label className="lfg-hint" htmlFor="lfg-light-mode" style={{ fontWeight: 600 }}>
-                Свет:
-              </label>
-              <select
-                id="lfg-light-mode"
-                className="lfg-select"
-                style={{ width: 'auto', minHeight: 32, fontSize: 12, padding: '2px 8px' }}
-                value={lightMode}
-                onChange={e => setLightMode(e.target.value as LightVisualMode)}
-              >
-                <option value="auto">Авто (MYLINE верх/низ)</option>
-                <option value="down">Вниз</option>
-                <option value="up">Вверх</option>
-                <option value="both">Вверх и вниз</option>
-                <option value="diffuse">Рассеянный</option>
-                <option value="off">Выкл</option>
-              </select>
-            </div>
+            )}
           </div>
         </section>
 
         {/* Right: Structured Inspector */}
         <aside className="lfg-inspector" aria-label="Панель параметров композиции">
           <div className="lfg-inspector-head">
+            <div className="lfg-inspector-titlebar">
+              <h2>Свойства</h2>
+              <button
+                type="button"
+                className="lfg-btn lfg-btn--sm lfg-btn--quiet lfg-inspector-close"
+                aria-label="Скрыть свойства"
+                onClick={() => setInspectorOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
             <div className="lfg-field">
               <label className="lfg-label" htmlFor="lfg-comp-name">
                 <span>Название композиции</span>
