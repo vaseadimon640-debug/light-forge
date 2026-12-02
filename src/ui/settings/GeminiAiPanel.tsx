@@ -128,7 +128,7 @@ export function GeminiAiPanel() {
     >
       <div className="lf-providers-head">
         <div>
-          <h2 id="lf-gemini-ai-heading">AI Settings · Gemini Vision &amp; PDF</h2>
+          <h2 id="lf-gemini-ai-heading">Распознавание фото и чертежей (Gemini)</h2>
           <p className="lf-settings-pref-hint">
             Серверное подключение <code>GEMINI_API_KEY</code> через <code>@google/genai</code>,
             выбор бесплатной Flash-модели, контроль расхода и кеш результатов.
@@ -186,7 +186,7 @@ export function GeminiAiPanel() {
           </strong>
         </div>
         <div className="lf-storage-kpi">
-          <span className="lf-settings-pref-hint">Лимит стоимости (Cost Limit)</span>
+          <span className="lf-settings-pref-hint">Лимит расходов</span>
           <div>
             <span className="lf-st-pill lf-st-pill--good">$0 · Free Tier Only</span>
           </div>
@@ -197,7 +197,7 @@ export function GeminiAiPanel() {
       <div className="lf-settings-policy-box" style={{ marginBottom: 12 }}>
         <div className="lf-settings-policy-row">
           <label htmlFor="lf-gemini-model-select" style={{ fontWeight: 600 }}>
-            Active Vision Model (Free Tier Flash)
+            Модель (бесплатная Flash)
           </label>
           <select
             id="lf-gemini-model-select"
@@ -229,14 +229,14 @@ export function GeminiAiPanel() {
         </div>
 
         <div className="lf-settings-policy-row">
-          <span>Search Provider</span>
+          <span>Поиск по каталогу</span>
           <span style={{ fontSize: 12 }}>
             {status?.searchProviderLabel ?? 'Каталог LIGHT FORGE + ручной Google Lens'}
           </span>
         </div>
 
         <div className="lf-settings-policy-row">
-          <span>Кеш результатов анализа (экономия токенов)</span>
+          <span>Кеш результатов (повторный анализ бесплатно)</span>
           <span className="mono" style={{ fontSize: 12 }}>
             Активен ({status?.cacheEntries ?? 0} записей в памяти сервера)
           </span>
@@ -244,7 +244,7 @@ export function GeminiAiPanel() {
 
         <label className="lf-settings-policy-row" style={{ cursor: 'pointer' }}>
           <span>
-            <strong>Deep Analysis Enabled</strong> (детальный разбор узлов, стыков и таблиц чертежа)
+            <strong>Подробный разбор</strong> узлов, стыков и таблиц чертежа
           </span>
           <input
             id="lf-gemini-deep-toggle"

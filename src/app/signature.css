@@ -1,0 +1,165 @@
+/* ==========================================================================
+   LIGHT FORGE — signature layer (loaded after every workspace stylesheet base)
+
+   One memorable element: the light line. Active section, current step and a chosen
+   option are marked by a thin brass line with a soft glow — like a linear LED profile —
+   instead of heavy fills. Everything else stays quiet: hairlines, plaster surfaces,
+   light-weight headings and tabular figures.
+   ========================================================================== */
+
+/* ---------- Type ---------- */
+html body {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;       /* every mm, W, lm, K lines up */
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: -0.003em;
+}
+
+:is(button, input, select, textarea) { font-variant-numeric: tabular-nums; }
+
+/* Page titles: large and light, one per screen. */
+:is(.atelier-heading, .lfw-stage-head, .lf-docs-header, .lf-settings-header, .vs-hero) h1,
+.vs-hero-title,
+.atelier-panel.lf-continue .lf-continue-body > h2 {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+:is(.atelier-heading, .lfw-stage-head, .lf-docs-header, .lf-settings-header) h1 { font-size: var(--text-title); }
+
+/* Section titles inside panels: calm medium weight, never shouting. */
+:is(.lfw-panel, .atelier-panel, .lf-card) > :is(h2, h3),
+:is(.lfw-panel, .atelier-panel) > div > h2 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Surfaces: hairlines instead of shadows ---------- */
+:is(.atelier-panel, .lfw-panel, .lf-card, .vs-card, .lfg-panel) {
+  box-shadow: none;
+}
+
+/* ---------- Focus: always visible, verdigris ---------- */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 2px;
+}
+
+/* ---------- The light line ---------- */
+
+/* Shell navigation: active section */
+.atelier .atelier-nav a { position: relative; }
+.atelier .atelier-nav a[aria-current='page'] {
+  background: var(--atelier-selected);
+  border-color: transparent;
+}
+.atelier .atelier-nav a[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 9px;
+  bottom: 9px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--light-line);
+  box-shadow: 0 0 10px var(--light-glow);
+}
+.atelier .atelier-nav a:hover:not([aria-current='page']) { background: var(--bg-hover); border-color: transparent; }
+
+/* Configurator: current step */
+.lfw-stepper .lfw-step-btn { position: relative; }
+.lfw-stepper .lfw-step-btn[aria-current='step'] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-primary);
+}
+.lfw-stepper .lfw-step-btn[aria-current='step']::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -11px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--light-line);
+  box-shadow: 0 0 10px var(--light-glow);
+}
+.lfw-stepper .lfw-step-btn[aria-current='step'] .lfw-step-num {
+  background: var(--ink-primary);
+  color: var(--bg-surface);
+}
+
+/* Chosen material / finish / option cards */
+:is(.lfw-material-card, .lfw-finish-card, .lfw-direction-card, .lfw-tier-card)[aria-pressed='true'] {
+  border-color: var(--brass-border);
+  box-shadow: inset 0 2px 0 var(--light-line), 0 0 0 1px var(--brass-border);
+  background: var(--bg-surface);
+}
+
+/* Segmented controls and tabs: the active option is lit from below */
+:is(.lf-segment-btn, .lfg-seg-btn)[aria-pressed='true'],
+:is(.lf-segment-btn, .lfg-seg-btn)[aria-selected='true'] {
+  box-shadow: inset 0 -2px 0 var(--light-line);
+}
+
+/* ---------- Buttons: one main action per screen ---------- */
+.lf-btn--primary,
+.lfg-btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink-inverse);
+}
+:is(.lf-btn--primary, .lfg-btn--primary):hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--ink-inverse);
+}
+
+/* ---------- Disclosure, empty and error states read as guidance ---------- */
+.lfw-more > summary:focus-visible,
+.lfw-details-panel > summary:focus-visible { outline-offset: 4px; border-radius: var(--radius-sm); }
+
+/* ---------- Figures: one quiet line of numbers, never a row of identical boxes ---------- */
+html body :is(.lf-docs-kpis, .lfw-summary-kpis, .lfw-install-kpis, .lf-storage-kpis) {
+  gap: var(--space-3) 0;
+}
+html body :is(.lf-docs-kpi, .lfw-kpi, .lf-storage-kpi) {
+  padding: 0 var(--space-4);
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  min-height: 0;
+}
+html body :is(.lf-docs-kpi, .lfw-kpi, .lf-storage-kpi):first-child { padding-left: 0; border-left: 0; }
+html body :is(.lf-docs-kpi-value, .lfw-kpi strong, .lf-storage-kpi strong) {
+  font-size: var(--text-2xl);
+  font-weight: 300;
+  line-height: 1.1;
+}
+html body :is(.lf-docs-kpi-label, .lfw-kpi span, .lf-storage-kpi > span) { color: var(--ink-secondary); }
+
+/* Settings and AI panel values: no typewriter text for labels */
+html body :is(.lf-settings-policy-row, .lf-storage-kpi) code,
+html body .lf-settings-policy-row .mono { font-family: var(--font-sans); }
+
+/* ---------- AI Visual Search: same left-aligned page header as every workspace ---------- */
+html body .vs-hero-header.lf-studio-banner {
+  align-items: flex-start;
+  text-align: left;
+}
+html body .vs-hero-header .vs-hero-title { font-size: var(--text-title); font-weight: var(--weight-display); }
+html body .vs-hero-header .vs-hero-sub { margin: 0; max-width: 60ch; font-size: var(--text-lg); }
+/* The search toolbar only holds “Настройки” / “Сравнение”: it sits on the page, not as a bar. */
+html body .vs-topbar.lf-studio-topbar {
+  background: transparent;
+  border-bottom: 0;
+  min-height: 0;
+  padding-block: var(--space-3) 0;
+}
+
+/* Labels above headings repeated the heading itself; the heading alone carries the section. */
+html body .vs-section-eyebrow { display: none; }

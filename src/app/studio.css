@@ -59,167 +59,159 @@
   width: 100%;
   max-width: var(--container-max);
   align-self: center;
-  padding: 20px 20px 0;
+  padding: var(--space-6) var(--space-6) 0;
 }
 
+/* ==========================================================================
+   Page header: a quiet plaster wall with a single light line along its base.
+   No photo backdrop on working screens; only the dashboard shows the luminaire.
+   ========================================================================== */
 .lf-studio-banner {
   position: relative;
-  isolation: isolate;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   overflow: hidden;
-  min-height: 180px;
-  padding: clamp(20px, 3vw, 38px);
-  border: 1px solid var(--hero-edge);
-  border-radius: var(--radius-lg);
-  background: var(--hero-bg);
-  color: var(--hero-ink);
+  min-height: 0;
+  padding: var(--space-6) 0 var(--space-5);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-primary);
   text-align: left;
-  box-shadow: 0 14px 32px #24170c20;
+  box-shadow: none;
 }
 
-.lf-studio-banner::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
+.lf-studio-banner::after {
   content: '';
-  background:
-    linear-gradient(90deg, #201713 8%, #201713ee 28%, #20171368 57%, #20171300 100%),
-    url('/studio-light.webp') center 51% / cover;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: min(220px, 40%);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--light-line);
+  box-shadow: 0 0 14px var(--light-glow);
 }
 
 .lf-studio-banner h1 {
-  max-width: 24ch;
+  max-width: 22ch;
   margin: 0;
-  color: var(--hero-ink);
+  color: var(--ink-primary);
   font-family: var(--font-display);
-  font-size: var(--text-display);
-  font-weight: 400;
-  line-height: 1.04;
-  letter-spacing: -.044em;
+  font-size: var(--text-title);
+  font-weight: var(--weight-display);
+  line-height: 1.08;
+  letter-spacing: var(--tracking-display);
   text-wrap: balance;
 }
 
 .lf-studio-banner p {
-  max-width: 46ch;
+  max-width: 60ch;
   margin: 0;
-  color: var(--hero-muted);
-  font-size: var(--text-base);
-  line-height: 1.48;
+  color: var(--ink-secondary);
+  font-size: var(--text-lg);
+  line-height: 1.5;
 }
 
 .lf-studio-banner-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
-.lf-studio-banner .lf-btn { min-height: 42px; }
+.lf-studio-banner .lf-btn { min-height: 40px; }
 .lf-studio-banner .lf-studio-banner-primary {
-  background: var(--hero-brass);
-  border-color: var(--hero-brass);
-  color: var(--hero-on-brass);
-  font-weight: 650;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink-inverse);
+  font-weight: 600;
 }
-
 .lf-studio-banner .lf-studio-banner-primary:hover {
-  background: var(--hero-brass-hover);
-  border-color: var(--hero-brass-hover);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
-
 .lf-studio-banner .lf-studio-banner-secondary {
-  background: #2a211bcc;
-  border-color: #a58a6d;
-  color: var(--hero-ink);
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
 }
+.lf-studio-banner .lf-studio-banner-secondary:hover { background: var(--bg-hover); }
 
-.lf-studio-banner .lf-studio-banner-secondary:hover { background: #4a392a; }
+/* The decorative caption belonged to the photo backdrop. */
+.lf-studio-art-caption { display: none; }
 
-.lf-studio-art-caption {
-  position: absolute;
-  inset: auto 12px 10px auto;
-  padding: 3px 7px;
-  border-radius: 4px;
-  background: #241a15da;
-  color: #f6e1c6;
-  font-size: var(--text-xs);
+.lf-studio-banner.lf-studio-banner--search { gap: var(--space-2); }
+
+/* Dashboard: the one place with the luminaire photograph — a framed image on the right,
+   the display title on the left. */
+.lf-studio-banner.lf-studio-banner--compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 38%);
+  grid-template-rows: auto auto 1fr;
+  column-gap: var(--space-8);
+  align-items: start;
+  min-height: 220px;
+  padding: var(--space-8) 0 var(--space-6);
 }
-
-.lf-studio-banner.lf-studio-banner--search {
-  gap: 12px;
-  min-height: 172px;
-  text-align: left;
+.lf-studio-banner--compact h1 { grid-column: 1; font-size: var(--text-display); }
+.lf-studio-banner--compact p { grid-column: 1; }
+.lf-studio-banner--compact .lf-studio-banner-actions { grid-column: 1; }
+.lf-studio-banner--compact::before {
+  content: '';
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: stretch;
+  min-height: 200px;
+  border-radius: var(--radius-lg);
+  background: #201a16 url('/studio-light.webp') 55% 50% / cover;
+  box-shadow: var(--shadow-md);
 }
-
-.lf-studio-banner--search h1 { font-size: var(--text-display); }
-.lf-studio-banner--search p { max-width: 44ch; }
 
 .vs-shell .vs-studio-card,
 .lf-main .lf-preview-card,
 .lfg-root .lfg-viewport-pane {
   border-color: var(--border);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 .vs-shell .vs-dropzone {
-  background: radial-gradient(ellipse at 50% 0%, var(--brass-soft), transparent 80%), var(--bg-subtle);
-  border-color: var(--brass-border);
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
 }
-
-.vs-shell .vs-dropzone-icon { color: var(--brass); }
-
-@keyframes lf-studio-enter {
-  from { opacity: 0; translate: 0 8px; }
-  to { opacity: 1; translate: 0 0; }
-}
+.vs-shell .vs-dropzone-icon { color: var(--accent); }
 
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
-
   ::view-transition-old(root),
-  ::view-transition-new(root) { animation-duration: 200ms; }
-
-  .lf-studio-banner > *,
-  .vs-shell .vs-results-flow,
-  .lfg-root .lfg-viewport-pane {
-    animation: lf-studio-enter 300ms var(--studio-motion) both;
-  }
-
-  .lf-studio-banner p { animation-delay: 40ms; }
-  .lf-studio-banner-actions { animation-delay: 75ms; }
+  ::view-transition-new(root) { animation-duration: 180ms; }
 }
 
 @media (max-width: 1120px) {
-  .lf-studio-intro { padding: 14px 14px 8px; }
+  .lf-studio-intro { padding: var(--space-4) var(--space-4) 0; }
+}
+
+@media (max-width: 720px) {
+  .lf-studio-banner.lf-studio-banner--compact {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: var(--space-5);
+  }
+  .lf-studio-banner--compact::before {
+    grid-column: 1;
+    grid-row: auto;
+    order: -1;
+    min-height: 140px;
+    margin-bottom: var(--space-4);
+  }
+  .lf-studio-banner p { font-size: var(--text-base); }
 }
 
 @media (max-width: 540px) {
   .lf-studio-topbar .lf-topbar-actions { justify-content: flex-start; }
   .lf-studio-topbar .lf-status-pill { padding-inline: 8px; }
-  .lf-studio-banner::before {
-    background:
-      linear-gradient(90deg, #201713f5 4%, #201713df 53%, #2017134d 100%),
-      url('/studio-light.webp') 62% 47% / cover;
-  }
-  .lf-studio-banner { border-radius: var(--radius-md); }
-  .lf-studio-banner-actions { margin-top: 4px; }
 }
-
-@media (max-width: 1120px) and (prefers-reduced-motion: no-preference) {
-  .lf-main[data-mobile-pane='form'] .lf-editor-col,
-  .lf-main[data-mobile-pane='preview'] .lf-preview-col {
-    animation: lf-studio-enter 200ms var(--studio-motion);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lf-studio-banner .lf-btn { transition: none; }
-  .vs-shell :is(.vs-toast, .vs-drawer, .vs-results-flow) { animation: none; }
-}
-
-/* Dashboard hero is shorter: the working card (“Продолжить работу”) comes first. */
-.lf-studio-banner.lf-studio-banner--compact { min-height: 136px; gap: var(--space-1); }
+/* On the dashboard the photograph is the focal point; the light line is not repeated there. */
+.lf-studio-banner.lf-studio-banner--compact::after { display: none; }

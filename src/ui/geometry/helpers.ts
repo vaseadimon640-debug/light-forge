@@ -229,9 +229,10 @@ export function computeVisualLayout(resolved: ResolvedComposition): VisualSceneL
   const cy = (minY + maxY) / 2;
   const elementMidZ = Number.isFinite(minZ) && Number.isFinite(maxZ) ? (minZ + maxZ) / 2 : 1600;
   const focusZ = Math.max(1050, Math.min(elementMidZ, displayCeilingMm * 0.5));
-  const spanX = Math.max(1800, maxX - minX);
-  const spanY = Math.max(1600, maxY - minY);
-  const spanZ = Math.max(2200, Math.min(displayCeilingMm, (maxZ - Math.min(minZ, displayTabletopMm ?? 0)) * 1.45));
+  // Frame the luminaire itself; room planes stay visible but no longer push the camera away.
+  const spanX = Math.max(1100, maxX - minX);
+  const spanY = Math.max(800, maxY - minY);
+  const spanZ = Math.max(1300, Math.min(displayCeilingMm, (maxZ - Math.min(minZ, displayTabletopMm ?? minZ)) * 1.35));
   const boundsRadiusMetres = Math.hypot(spanX, spanY, spanZ) / 2000;
 
   return {

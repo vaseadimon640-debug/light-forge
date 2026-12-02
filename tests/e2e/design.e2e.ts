@@ -12,7 +12,13 @@ import { chromium, type Browser, type Page } from 'playwright';
 const baseUrl = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3210';
 const screenshotDir = process.env.E2E_SCREENSHOT_DIR;
 const routes = ['/dashboard', '/', '/configure?example=myline', '/search', '/geometry', '/documents', '/projects', '/settings'];
-const widths = screenshotDir ? [1440, 1024, 768, 390, 375] : [1440, 375];
+const viewports = [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 800 },
+  { width: 768, height: 1024 },
+  { width: 390, height: 844 },
+  { width: 375, height: 812 },
+];
 const themes = ['light', 'dark'] as const;
 
 let browser: Browser;
@@ -82,11 +88,48 @@ async function contrastIssues(page: Page): Promise<ContrastIssue[]> {
   });
 }
 
+/** Tabs through the first interactive elements and returns those without a visible focus indicator. */
+async function invisibleFocus(page: Page, presses = 8): Promise<string[]> {
+  const problems: string[] = [];
+  for (let i = 0; i < presses; i += 1) {
+    await page.keyboard.press('Tab');
+    const state = await page.evaluate(() => {
+      const element = document.activeElement as HTMLElement | null;
+      if (!element || element === document.body) return null;
+      const style = getComputedStyle(element);
+      const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
+      const ring = style.boxShadow && style.boxShadow !== 'none';
+      const label = `${element.tagName.toLowerCase()} “${(element.textContent || element.getAttribute('aria-label') || '').trim().slice(0, 30)}”`;
+      return { visible: outline || Boolean(ring), label };
+    });
+    if (state && !state.visible) problems.push(state.label);
+  }
+  return problems;
+}
+
 for (const theme of themes) {
+  test(`keyboard (${theme}): every workspace shows a visible focus indicator while tabbing`, async () => {
+    const context = await browser.newContext({ baseURL: baseUrl, viewport: { width: 1440, height: 900 }, colorScheme: theme });
+    await context.addInitScript(value => { try { localStorage.setItem('light-forge-theme', value); } catch { /* ignore */ } }, theme);
+    const report: string[] = [];
+    try {
+      for (const route of routes) {
+        const page = await context.newPage();
+        await page.goto(route, { waitUntil: 'networkidle' });
+        for (const label of await invisibleFocus(page)) report.push(`${route}: ${label}`);
+        await page.close();
+      }
+    } finally {
+      await context.close();
+    }
+    assert.deepEqual(report, [], `focus not visible:\n${report.join('\n')}`);
+  });
+
   test(`every workspace in the ${theme} theme: readable contrast, no horizontal scroll, clean console`, async () => {
     const report: string[] = [];
-    for (const width of widths) {
-      const context = await browser.newContext({ baseURL: baseUrl, viewport: { width, height: width < 768 ? 812 : 900 }, colorScheme: theme });
+    for (const viewport of viewports) {
+      const { width } = viewport;
+      const context = await browser.newContext({ baseURL: baseUrl, viewport, colorScheme: theme, isMobile: width < 768, hasTouch: width < 768 });
       // An explicit choice must win over the OS setting; the opposite OS scheme proves it.
       await context.addInitScript(value => { try { localStorage.setItem('light-forge-theme', value); } catch { /* ignore */ } }, theme);
       try {
@@ -94,11 +137,16 @@ for (const theme of themes) {
           const page = await context.newPage();
           const errors: string[] = [];
           page.on('pageerror', error => errors.push(error.message));
-          page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+          page.on('console', message => {
+            if (message.type() !== 'error' && message.type() !== 'warning') return;
+            // Chromium's preload hint and three.js deprecation notices are not app problems.
+            if (/was preloaded using link preload|THREE\.(Clock|WebGLShadowMap)|GPU stall|swiftshader/i.test(message.text())) return;
+            errors.push(`${message.type()}: ${message.text()}`);
+          });
           await page.goto(route, { waitUntil: 'networkidle' });
           await page.waitForTimeout(400);
           assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), theme, `${route}: theme applied`);
-          const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          const scroll = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           assert.ok(scroll <= 1, `${route} @${width}px (${theme}) scrolls horizontally by ${scroll}px`);
           assert.deepEqual(errors, [], `${route} @${width}px (${theme}) console`);
           for (const issue of await contrastIssues(page))

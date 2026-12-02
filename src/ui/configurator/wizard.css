@@ -220,11 +220,11 @@
 
 .lfw-hero-head h1 {
   margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-weight: 400;
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
   font-size: var(--text-display);
-  line-height: 1.12;
-  letter-spacing: -0.015em;
+  line-height: 1.08;
   color: var(--ink-primary);
 }
 
@@ -475,10 +475,12 @@
 
 .lfw-stage-head h1 {
   margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-weight: 400;
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
   font-size: var(--text-title);
-  line-height: 1.15;
+  line-height: 1.08;
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
 }
 
 .lfw-stage-head p {
@@ -676,17 +678,19 @@
 }
 
 .lfw-kpi {
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--atelier-edge);
-  background: var(--bg-subtle);
+  padding: 0 0 0 var(--space-3);
+  border-left: 1px solid var(--atelier-edge);
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
+
+.lfw-kpi:first-child { padding-left: 0; border-left: 0; }
 
 .lfw-kpi strong {
   font-size: var(--text-2xl);
+  font-weight: 300;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1463,3 +1467,13 @@
   .lfw-visual-aside-img { max-height: 180px; }
   .lfw-visual-aside-img img { max-height: 180px; object-fit: contain; }
 }
+
+/* No photo yet: the reference area shrinks to a calm note instead of an empty 4:3 frame. */
+.lfw-visual-aside-img:not(:has(img)) {
+  aspect-ratio: auto;
+  min-height: 0;
+  padding: var(--space-5) var(--space-4);
+  place-items: start;
+  text-align: left;
+}
+.lfw-visual-aside-img:not(:has(img)) > div { padding: 0 !important; text-align: left !important; }

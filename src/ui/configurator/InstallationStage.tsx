@@ -179,7 +179,7 @@ export function InstallationStage({
         <div>
           <h1 id="lfw-stage5-title">Количество и монтаж</h1>
           <p>
-            Для типовой люстры достаточно стандартного режима; для многоуровневых композиций (как MYLINE) включите Advanced Project.
+            Для обычной люстры хватит простого режима. Для композиций на разных высотах (как MYLINE) включите режим с отметками.
           </p>
         </div>
         <div role="group" aria-label="Режим монтажа" className="lf-segment">
@@ -190,7 +190,7 @@ export function InstallationStage({
             aria-pressed={mode === 'standard'}
             onClick={() => onModeChange('standard')}
           >
-            Standard
+            Простой
           </button>
           <button
             id="lfw-install-advanced"
@@ -199,7 +199,7 @@ export function InstallationStage({
             aria-pressed={mode === 'advanced'}
             onClick={() => onModeChange('advanced')}
           >
-            Advanced Project
+            С отметками высот
           </button>
         </div>
       </div>

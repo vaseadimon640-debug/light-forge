@@ -32,10 +32,11 @@ export function ContinueWork() {
   if (!projects.length) {
     return (
       <section className="atelier-panel lf-continue lf-continue--empty" aria-labelledby="lf-continue-title">
-        <div>
-          <p className="lf-continue-eyebrow">С чего начать</p>
-          <h2 id="lf-continue-title">Фото светильника → спецификация → PDF для фабрики</h2>
-          <p className="lf-continue-meta">Загрузите фото или откройте пример MYLINE, чтобы посмотреть весь путь за пару минут.</p>
+        <div className="lf-continue-body">
+          <h2 id="lf-continue-title">Начните с фотографии светильника</h2>
+          <p className="lf-continue-meta">
+            Из фото получится спецификация и двуязычный PDF для фабрики. Пример MYLINE показывает весь путь за пару минут.
+          </p>
         </div>
         <div className="lf-continue-actions">
           <Link className="lf-btn lf-btn--primary" href={routes.newProject}>Начать с фото</Link>
@@ -54,21 +55,21 @@ export function ContinueWork() {
   const next = open[0];
   const stated = readiness.documentationCount + readiness.userCount;
 
+  const hasPhoto = project.photos.length > 0;
   return (
-    <section className="atelier-panel lf-continue" aria-labelledby="lf-continue-title">
-      <ProjectCover project={project} />
+    <section className={`atelier-panel lf-continue${hasPhoto ? '' : ' lf-continue--no-photo'}`} aria-labelledby="lf-continue-title">
+      {hasPhoto && <ProjectCover project={project} />}
       <div className="lf-continue-body">
-        <p className="lf-continue-eyebrow">Продолжить работу</p>
         <h2 id="lf-continue-title">{project.name}</h2>
         <p className="lf-continue-meta">
-          {[project.code, productTypes[project.kind][0], `компонентов: ${project.components.length}`].filter(Boolean).join(' · ')}
-          {' · '}изменён {new Date(project.updatedAt).toLocaleDateString('ru-RU')}
+          Последний проект: {productTypes[project.kind][0].toLowerCase()}
+          {project.code ? `, ${project.code}` : ''}, {project.components.length} комп., изменён {new Date(project.updatedAt).toLocaleDateString('ru-RU')}
         </p>
-        <ul className="lf-continue-stats" aria-label="Готовность спецификации">
-          <li><strong>{stated}</strong><span>значений задано</span></li>
-          <li><strong>{readiness.estimatedCount}</strong><span>оценок</span></li>
-          <li><strong>{readiness.unknownItems.length}</strong><span>на подтверждение фабрике</span></li>
-        </ul>
+        <dl className="lf-continue-stats" aria-label="Готовность спецификации">
+          <div><dt>задано</dt><dd>{stated}</dd></div>
+          <div><dt>оценок</dt><dd>{readiness.estimatedCount}</dd></div>
+          <div><dt>на подтверждение фабрике</dt><dd>{readiness.unknownItems.length}</dd></div>
+        </dl>
         {open.length > 0 ? (
           <p className="lf-continue-open">
             Не хватает: {open.map(item => `${item.label.toLowerCase()} (${counts.get(item.category)})`).join(', ')}.

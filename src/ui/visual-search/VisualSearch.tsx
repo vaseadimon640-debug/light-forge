@@ -1464,13 +1464,13 @@ export function VisualSearch() {
                                   <div>
                                     <span className="vs-section-eyebrow">01 · Оригинал</span>
                                     <h2 id="vs-sec-originals" className="vs-section-title">
-                                      Оригинал
+                                      Карточка производителя
                                       <span className="vs-count-pill">
                                         {sections.originals.length}
                                       </span>
                                     </h2>
                                     <p className="vs-section-desc">
-                                      Подтверждённый бренд, коллекция и официальная модель из каталога производителя.
+                                      Официальная модель и техпаспорт производителя. Что это тот же светильник, что на вашем фото, не подтверждено (Original not verified).
                                     </p>
                                   </div>
                                 </div>

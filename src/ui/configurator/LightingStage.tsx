@@ -25,6 +25,7 @@ import {
 } from '@/domain/project';
 import { AlertIcon, CheckIcon, SparkIcon } from '../icons';
 import { orderedPhotos } from '../quick-rfq/helpers';
+import { ProvenanceMark } from '../ProvenanceMark';
 
 type LightingStageProps = {
   project: Project;
@@ -264,9 +265,7 @@ export function LightingStage({
                 <label htmlFor="lfw-light-cct">
                   CCT (цветовая температура, K)
                   {comp.light.cct && (
-                    <span style={{ marginLeft: 6, fontWeight: 400, opacity: 0.75 }}>
-                      · {sources[comp.light.cct.source][0]}
-                    </span>
+                    <ProvenanceMark source={comp.light.cct.source} />
                   )}
                 </label>
                 <input
@@ -297,9 +296,7 @@ export function LightingStage({
                 <label htmlFor="lfw-light-cri">
                   CRI (индекс цветопередачи, Ra)
                   {comp.light.cri && (
-                    <span style={{ marginLeft: 6, fontWeight: 400, opacity: 0.75 }}>
-                      · {sources[comp.light.cri.source][0]}
-                    </span>
+                    <ProvenanceMark source={comp.light.cri.source} />
                   )}
                 </label>
                 <input
@@ -353,9 +350,7 @@ export function LightingStage({
                 <label htmlFor="lfw-light-beam">
                   Угол рассеивания (Beam Angle, °)
                   {comp.light.beamAngleDeg && (
-                    <span style={{ marginLeft: 6, fontWeight: 400, opacity: 0.75 }}>
-                      · {sources[comp.light.beamAngleDeg.source][0]}
-                    </span>
+                    <ProvenanceMark source={comp.light.beamAngleDeg.source} />
                   )}
                 </label>
                 <input
@@ -411,9 +406,7 @@ export function LightingStage({
                 <label htmlFor="lfw-light-watts">
                   Мощность на элемент (Wattage, Вт)
                   {comp.light.watts && (
-                    <span style={{ marginLeft: 6, fontWeight: 400, opacity: 0.75 }}>
-                      · {sources[comp.light.watts.source][0]}
-                    </span>
+                    <ProvenanceMark source={comp.light.watts.source} />
                   )}
                 </label>
                 <input
@@ -430,9 +423,7 @@ export function LightingStage({
                 <label htmlFor="lfw-light-lumens">
                   Световой поток на элемент (Lumens, лм)
                   {comp.light.lumens && (
-                    <span style={{ marginLeft: 6, fontWeight: 400, opacity: 0.75 }}>
-                      · {sources[comp.light.lumens.source][0]}
-                    </span>
+                    <ProvenanceMark source={comp.light.lumens.source} />
                   )}
                 </label>
                 <input

@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import '@fontsource-variable/onest/wght.css';
 import './tokens.css';
 import './globals.css';
 import './studio.css';
 import './atelier.css';
+import './signature.css';
 import { StudioNavigation } from '@/ui/StudioNavigation';
 import { themeBootScript } from '@/ui/theme';
 

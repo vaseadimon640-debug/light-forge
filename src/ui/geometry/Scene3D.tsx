@@ -87,7 +87,7 @@ function CameraController({
     const { width, height } = sizeRef.current;
     const aspect = width / Math.max(1, height);
     const narrowBoost = compactViewport || aspect < 0.95 ? Math.min(1.9, 1.15 / Math.max(0.55, aspect)) : 1;
-    const dist = Math.max(3.2, activeRadius * 2.15) * narrowBoost;
+    const dist = Math.max(2.1, activeRadius * 1.85) * narrowBoost;
     const [cx, cy, cz] = activeCenter;
 
     const ctrl = controlsRef.current;
@@ -446,8 +446,8 @@ function EngineeringAxes({ compact }: { compact: boolean }) {
   );
 }
 
-const lightScene = { background: '#efeee9', cell: '#d5d4ce', section: '#b9b8b0' };
-const darkScene = { background: '#1f1c19', cell: '#3a3530', section: '#5a5148' };
+const lightScene = { background: '#eeeeea', cell: '#d6d7d3', section: '#b9bbb7' };
+const darkScene = { background: '#1b1e20', cell: '#2f3438', section: '#4a5156' };
 
 /** Scene colours follow the app theme (light / dark / system) and update when it changes. */
 function useSceneTheme() {
@@ -645,25 +645,26 @@ export function Scene3D({
           element.lowest.aboveTabletop.valueMm !== null && tabletopY !== null
             ? tabletopY
             : 0;
+        // Short elevation figures keep neighbouring labels apart; the reference (table, floor or
+        // ceiling) is shown in the tooltip and the viewport legend.
+        const dimReference =
+          element.lowest.aboveTabletop.valueMm !== null ? 'над столом'
+            : element.lowest.fromFloor.valueMm !== null ? 'от пола'
+              : element.lowest.belowCeiling.valueMm !== null ? 'под потолком' : '';
         const dimLabel =
           element.lowest.aboveTabletop.valueMm !== null
-            ? compactViewport
-              ? `${Math.round(element.lowest.aboveTabletop.valueMm)} мм`
-              : `${Math.round(element.lowest.aboveTabletop.valueMm)} мм над столом`
+            ? `${Math.round(element.lowest.aboveTabletop.valueMm)} мм`
             : element.lowest.fromFloor.valueMm !== null
-              ? compactViewport
-                ? `${Math.round(element.lowest.fromFloor.valueMm)} мм`
-                : `${Math.round(element.lowest.fromFloor.valueMm)} мм от пола`
+              ? `${Math.round(element.lowest.fromFloor.valueMm)} мм`
               : element.lowest.belowCeiling.valueMm !== null
-                ? compactViewport
-                  ? `−${Math.round(element.lowest.belowCeiling.valueMm)} мм`
-                  : `${Math.round(element.lowest.belowCeiling.valueMm)} мм под потолком`
-                : 'Уровень неизв.';
+                ? `−${Math.round(element.lowest.belowCeiling.valueMm)} мм`
+                : 'уровень не задан';
 
-        const showElementTitle = showDimensions && (!compactViewport || selected || resolved.elements.length === 1);
+        // Names only for the selected element (or a small scene); the outliner lists the rest.
+        const showElementTitle = showDimensions && (selected || resolved.elements.length <= 2);
         const shortName = element.name.split(' / ')[0];
         // Stagger elevation badge vertically on compact screens so adjacent elements never collide
-        const elevFactor = compactViewport ? (elementIdx % 2 === 0 ? 0.38 : 0.68) : 0.5;
+        const elevFactor = elementIdx % 2 === 0 ? 0.34 : 0.68;
 
         return (
           <group key={element.id}>
@@ -778,7 +779,10 @@ export function Scene3D({
                   gapSize={0.035}
                 />
                 <Html zIndexRange={[1, 8]} position={[pos[0], dimBaseY + (pos[1] - dimBaseY) * elevFactor, pos[2]]} center>
-                  <span className={`lfg-3d-tag${place.hasStagedAny ? ' lfg-3d-tag--warn' : ''}`}>
+                  <span
+                    className={`lfg-3d-tag lfg-3d-tag--level${place.hasStagedAny ? ' lfg-3d-tag--warn' : ''}`}
+                    title={`Низ элемента ${dimLabel} ${dimReference}`.trim()}
+                  >
                     {dimLabel}
                   </span>
                 </Html>

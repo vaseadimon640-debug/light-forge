@@ -26,7 +26,7 @@
 
 .lf-docs-header h1 {
   margin: 0;
-  font: 400 clamp(26px, 3.4vw, 40px) / 1.1 Georgia, serif;
+  font: var(--weight-display) var(--text-title)/1.08 var(--font-display); letter-spacing: var(--tracking-display);
   color: var(--ink-primary);
 }
 
@@ -63,8 +63,6 @@
 .lf-docs-field label {
   font-size: var(--text-sm);
   font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--atelier-muted);
 }
 
