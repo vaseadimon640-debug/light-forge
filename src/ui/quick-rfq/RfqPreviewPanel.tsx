@@ -223,7 +223,7 @@ export function RfqPreviewPanel({
                 aria-selected={activeTab === 'text'}
                 onClick={() => onChangeTab('text')}
               >
-                Текст API
+                Текст
               </button>
             </div>
 

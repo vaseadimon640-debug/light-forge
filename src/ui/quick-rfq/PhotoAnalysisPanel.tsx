@@ -707,7 +707,7 @@ export function PhotoAnalysisPanel({
     if (!provider) return { text: 'Ожидает контракт API', cls: 'lf-badge--unknown' };
     if (mode === 'metadata_only') return { text: 'Режим: метаданные (v1)', cls: 'lf-badge--user' };
     if (mode === 'visual_analysis') return { text: 'Визуальный анализ (v1)', cls: 'lf-badge--documentation' };
-    return { text: `${provider.label} · API v1`, cls: 'lf-badge--documentation' };
+    return { text: 'Анализ на сервере LIGHT FORGE', cls: 'lf-badge--unknown' };
   }, [mode, provider]);
 
   if (stepSkipped) {

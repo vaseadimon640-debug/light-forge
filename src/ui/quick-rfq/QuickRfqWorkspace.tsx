@@ -888,20 +888,13 @@ export function QuickRfqWorkspace({
             </div>
           </div>
 
-          <span className="lf-divider-v" aria-hidden="true" />
-
-          <span className="lf-status-pill" title="Состояние локального API /api/health">
-            <span
-              className={`lf-status-dot ${
-                health === 'ok'
-                  ? 'lf-status-dot--ok'
-                  : health === 'offline'
-                    ? 'lf-status-dot--err'
-                    : ''
-              }`}
-            />
-            {health === 'ok' ? 'API готов' : health === 'offline' ? 'API недоступен' : 'Проверка API...'}
-          </span>
+          {/* Server status is only worth a word when something is wrong. */}
+          {health === 'offline' && (
+            <span className="lf-status-pill" role="alert">
+              <span className="lf-status-dot lf-status-dot--err" />
+              Сервер недоступен: PDF и анализ фото не работают, форма сохраняется в браузере
+            </span>
+          )}
         </div>
 
         <div className="lf-topbar-actions">

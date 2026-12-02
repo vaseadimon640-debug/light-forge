@@ -582,9 +582,7 @@ export function DocumentsWorkspace() {
         <div>
           <h1>Документы и пакет RFQ</h1>
           <p>
-            Отдельное рабочее пространство для выпуска подлинных двуязычных PDF (EN / 中文),
-            подготовки Detailed RFQ с BOM и чек-листом подтверждений, а также хранения версий
-            документа в браузере.
+            Выпуск двуязычных PDF для фабрики (EN / 中文), Detailed RFQ с перечнем деталей и история версий.
           </p>
         </div>
         <div className="lf-docs-header-actions">
@@ -825,7 +823,7 @@ export function DocumentsWorkspace() {
                     }
                   }}
                 >
-                  Текст API
+                  Текст
                 </button>
               </div>
 
