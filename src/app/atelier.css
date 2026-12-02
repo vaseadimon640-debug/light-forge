@@ -173,3 +173,67 @@
 .lf-config-fields[hidden], .lf-mobile-switch[hidden] { display: none; }
 
 .lf-card-body :is(.lf-subblock, .lf-grid-2, .lf-field, .lf-btn)[hidden] { display: none; }
+
+/* Project without a photo: a calm, labelled cover instead of an empty grey block. */
+.atelier-project-cover--empty {
+  align-content: center;
+  gap: var(--space-2);
+  height: 96px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--atelier-edge);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+/* Dashboard: “Продолжить работу” */
+.lf-continue {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+  padding: var(--space-5);
+}
+.lf-continue .atelier-project-cover {
+  height: 100%;
+  min-height: 160px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--atelier-edge);
+}
+.lf-continue--empty { grid-template-columns: minmax(0, 1fr); }
+.lf-continue-body { display: grid; gap: var(--space-3); min-width: 0; }
+.lf-continue-eyebrow {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+.lf-continue h2 { margin: 0; font: 400 var(--text-title)/1.1 var(--font-display); overflow-wrap: anywhere; }
+.lf-continue-meta { margin: 0; color: var(--ink-secondary); font-size: var(--text-md); }
+.lf-continue-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lf-continue-stats li {
+  display: grid;
+  gap: 2px;
+  min-width: 120px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--atelier-edge);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+.lf-continue-stats strong { font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
+.lf-continue-stats span { font-size: var(--text-sm); color: var(--ink-secondary); }
+.lf-continue-open { margin: 0; color: var(--ink-secondary); font-size: var(--text-md); max-width: 70ch; }
+.lf-continue-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.lf-continue-actions .lf-btn { text-decoration: none; }
+@media (max-width: 720px) {
+  .lf-continue { grid-template-columns: minmax(0, 1fr); padding: var(--space-4); }
+  .lf-continue .atelier-project-cover { min-height: 120px; }
+}

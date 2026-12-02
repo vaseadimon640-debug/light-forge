@@ -42,6 +42,33 @@ import { SceneGuard } from './SceneGuard';
 import { SceneOutliner } from './SceneOutliner';
 import './geometry.css';
 
+/** Adds a light caption strip under a 3D snapshot (bilingual, for the factory). */
+async function captionSnapshot(dataUrl: string, lines: string[]): Promise<string> {
+  const image = new Image();
+  image.src = dataUrl;
+  await image.decode();
+  const scale = Math.max(1, image.width / 1200);
+  const lineHeight = Math.round(20 * scale);
+  const padding = Math.round(14 * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height + padding * 2 + lineHeight * lines.length;
+  const context = canvas.getContext('2d');
+  if (!context) return dataUrl;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0);
+  context.fillStyle = '#e4e2dc';
+  context.fillRect(0, image.height, canvas.width, Math.max(1, Math.round(scale)));
+  context.fillStyle = '#1a2326';
+  context.textBaseline = 'top';
+  lines.forEach((line, index) => {
+    context.font = `${index === 0 ? 600 : 400} ${Math.round(13 * scale)}px system-ui, "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif`;
+    context.fillText(line, padding, image.height + padding + index * lineHeight, canvas.width - padding * 2);
+  });
+  return canvas.toDataURL('image/png');
+}
+
 const Scene3D = dynamic(() => import('./Scene3D').then(mod => mod.Scene3D), {
   ssr: false,
   loading: () => (
@@ -396,20 +423,31 @@ export function GeometryWorkspace() {
     [loadComposition, showToast],
   );
 
-  const handleCapturePng = useCallback(() => {
+  const handleCapturePng = useCallback(async () => {
     const dataUrl = captureRef.current?.();
     if (!dataUrl) {
       showToast('3D-сцена ещё загружается');
       return;
     }
+    // The canvas has no HTML labels, so the snapshot carries its own caption: what it is and what it is not.
+    const hasEnvelope = composition.elements.some(element => element.shape.type === 'envelope');
+    const tabletopKnown = composition.site.tabletopFromFloorMm !== undefined;
+    const captioned = await captionSnapshot(dataUrl, [
+      `LIGHT FORGE · ${composition.name} · 3D layout preview, not a CAD drawing / 三维布局预览，非CAD图纸`,
+      [
+        hasEnvelope ? 'Envelope = overall size only / 外形包络仅表示总体尺寸' : null,
+        'Estimated values are not for production / 估算数值不得用于生产',
+        tabletopKnown ? null : 'Tabletop level: to be confirmed / 桌面标高：待确认',
+      ].filter(Boolean).join(' · '),
+    ]);
     const a = document.createElement('a');
-    a.href = dataUrl;
+    a.href = captioned;
     a.download = `${composition.id}-3d-rfq-preview.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    showToast('Снимок 3D-вида сохранён как PNG для RFQ');
-  }, [composition.id, showToast]);
+    showToast('Снимок 3D-вида с подписью сохранён как PNG для RFQ');
+  }, [composition, showToast]);
 
   const handleSaveAndOpenDocuments = useCallback(async () => {
     if (!composition.projectId) return;
@@ -490,7 +528,7 @@ export function GeometryWorkspace() {
             id="lfg-capture-png-btn"
             type="button"
             className="lfg-btn lfg-btn--sm"
-            onClick={handleCapturePng}
+            onClick={() => void handleCapturePng()}
           >
             Снимок PNG для RFQ
           </button>

@@ -67,8 +67,14 @@ function CameraController({
 
   useEffect(() => {
     captureRef.current = () => {
+      // Factory snapshots are always on a light background, whatever the app theme.
+      const previous = scene.background;
+      scene.background = new THREE.Color(lightScene.background);
       gl.render(scene, camera);
-      return gl.domElement.toDataURL('image/png');
+      const url = gl.domElement.toDataURL('image/png');
+      scene.background = previous;
+      gl.render(scene, camera);
+      return url;
     };
     return () => {
       captureRef.current = null;

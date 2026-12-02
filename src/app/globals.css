@@ -2005,3 +2005,70 @@ button:disabled {
     max-width: none;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Provenance marker (ProvenanceMark): ● documented / ● user / ◐ estimate / ○ unknown
+   -------------------------------------------------------------------------- */
+.lf-prov {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  vertical-align: middle;
+}
+.lf-prov-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid currentColor;
+  flex-shrink: 0;
+}
+.lf-prov--documentation { color: var(--status-doc-ink); }
+.lf-prov--documentation .lf-prov-dot { background: currentColor; }
+.lf-prov--user { color: var(--status-user-ink); }
+.lf-prov--user .lf-prov-dot { background: currentColor; }
+.lf-prov--estimated { color: var(--status-est-ink); }
+.lf-prov--estimated .lf-prov-dot { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.lf-prov--unknown { color: var(--status-unknown-ink); }
+.lf-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Progressive disclosure block (“Другие размеры”, “Уточнить”, “Расширенно”) */
+.lfw-more {
+  margin-top: var(--space-3);
+  border-top: 1px dashed var(--border);
+  padding-top: var(--space-3);
+}
+.lfw-more > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--ink-secondary);
+  list-style: none;
+}
+.lfw-more > summary::-webkit-details-marker { display: none; }
+.lfw-more > summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.lfw-more[open] > summary::before { transform: rotate(45deg); }
+.lfw-more > summary:hover { color: var(--ink-primary); }
+.lfw-more-hint { font-weight: 400; color: var(--ink-muted); font-size: var(--text-sm); }
+.lfw-more[open] > :not(summary) { margin-top: var(--space-3); }
+.lfw-field-note { font-weight: 400; color: var(--ink-muted); }

@@ -449,13 +449,14 @@ export function LightingStage({
           </div>
 
           {/* 2. Deterministic Mathematical Wattage & Lumen Calculator */}
-          <div id="lfw-math-lighting-calc" className="lfw-panel" style={{ borderColor: 'var(--brass-border)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-              <h2 style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                <SparkIcon size={16} /> Математический расчёт мощности и потока
-              </h2>
-              <span className="lf-badge lf-badge--estimated">Формула · Статус Estimated</span>
-            </div>
+          {/* Optional helper: collapsed by default so the step shows only the light parameters themselves. */}
+          <details id="lfw-math-lighting-calc" className="lfw-panel lfw-details-panel">
+            <summary>
+              <span className="lfw-details-title">
+                <SparkIcon size={16} /> Подсказать мощность и поток по формуле
+              </span>
+              <span className="lf-badge lf-badge--estimated">Результат — оценка</span>
+            </summary>
 
             <div className="lfw-status-row">
               <span>{calc.lengthExplanationRu}</span>
@@ -549,7 +550,7 @@ export function LightingStage({
                 Укажите габариты элемента в миллиметрах на шаге 2 (или временную длину выше), чтобы выполнить математический расчёт Economy / Standard / High Output.
               </p>
             )}
-          </div>
+          </details>
 
           {/* 3. Electrical Parameters */}
           <div className="lfw-panel">

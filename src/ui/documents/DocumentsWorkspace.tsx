@@ -45,6 +45,7 @@ import {
 } from '../quick-rfq/helpers';
 import { routes } from '../routes';
 import { issueRfqDocument } from './issueRfqDocument';
+import { RevisionDiff } from './RevisionDiff';
 import './documents.css';
 
 const SAMPLE_PROJECT_ID = '__sample_myline__';
@@ -1261,6 +1262,31 @@ export function DocumentsWorkspace() {
                     </div>
 
                     {item.note && <p className="lf-docs-rev-note">{item.note}</p>}
+
+                    {(() => {
+                      // The closest earlier revision of the same project and tier (other languages share content).
+                      const previous = revisions
+                        .filter(other => other.projectId === item.projectId && other.tier === item.tier && other.revision < item.revision)
+                        .sort((a, b) => b.revision - a.revision)[0];
+                      return (
+                        <>
+                          {previous && (
+                            <RevisionDiff
+                              title={`Что изменилось с v${previous.revision}`}
+                              before={previous.fingerprint}
+                              after={item.fingerprint}
+                            />
+                          )}
+                          {isStaleForCurrent && (
+                            <RevisionDiff
+                              title="Изменения в проекте после этой версии"
+                              before={item.fingerprint}
+                              after={currentFingerprint}
+                            />
+                          )}
+                        </>
+                      );
+                    })()}
 
                     <div className="lf-docs-rev-controls">
                       <select

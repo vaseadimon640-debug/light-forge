@@ -1424,3 +1424,42 @@
     max-width: 170px;
   }
 }
+
+/* Collapsible panel (optional helpers such as the lighting calculator) */
+.lfw-details-panel > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  cursor: pointer;
+  list-style: none;
+}
+.lfw-details-panel > summary::-webkit-details-marker { display: none; }
+.lfw-details-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+.lfw-details-title::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-left: var(--space-1);
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.lfw-details-panel[open] .lfw-details-title::after { transform: rotate(-135deg); }
+.lfw-details-panel:not([open]) { gap: 0; }
+.lfw-details-panel[open] > summary { margin-bottom: var(--space-3); }
+
+@media (max-width: 1024px) {
+  /* The reference photo stays visible but no longer pushes the form below the fold. */
+  .lfw-visual-aside-img { max-height: 180px; }
+  .lfw-visual-aside-img img { max-height: 180px; object-fit: contain; }
+}

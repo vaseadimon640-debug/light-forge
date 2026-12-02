@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { GeminiDrawingAnalysis, GeminiPhotoAnalysis } from '@/ai/gemini-contract';
 import {
+  dimensionKeys,
   dimensions,
   directions,
   newComponent,
@@ -16,6 +17,7 @@ import type { SearchResult } from '@/visual-search/catalogue';
 import { AlertIcon, CheckIcon, PlusIcon, SearchIcon } from '../icons';
 import { formatProvenance } from '../quick-rfq/geminiAutofill';
 import { orderedPhotos } from '../quick-rfq/helpers';
+import { ProvenanceMark } from '../ProvenanceMark';
 import type { AttachedDrawing } from './wizardState';
 
 const productTypeKeys = Object.keys(productTypes) as ProductType[];
@@ -130,16 +132,14 @@ export function DimensionsStage({
     ...(aiPhoto?.missingInformation ?? []),
   ].filter((item, idx, arr) => arr.indexOf(item) === idx);
 
-  const dimFields: DimensionKey[] = [
-    'width',
-    'height',
-    'depth',
-    'outerDiameter',
-    'innerDiameter',
-    'profileHeight',
-    'profileThickness',
-    'radius',
-  ];
+  // Progressive disclosure: the dimensions that define this product type come first (the same set the
+  // RFQ prints); every other dimension stays one click away and opens by itself once it has a value.
+  const allDimKeys = Object.keys(dimensions) as DimensionKey[];
+  const activeKind = project.components[Math.min(activeCompIdx, project.components.length - 1)]?.kind ?? project.kind;
+  const primaryDims: DimensionKey[] = activeKind === 'arc'
+    ? [...dimensionKeys(activeKind), 'profileThickness']
+    : dimensionKeys(activeKind);
+  const secondaryDims = allDimKeys.filter((key) => !primaryDims.includes(key));
 
   return (
     <section aria-labelledby="lfw-stage2-title">
@@ -621,32 +621,46 @@ export function DimensionsStage({
               </div>
             )}
 
-            <div className="lfw-grid-3">
-              {dimFields.map((key) => {
+            {(() => {
+              const field = (key: DimensionKey) => {
                 const current = comp.dimensions[key];
                 return (
                   <div key={key} className="lfw-field">
                     <label htmlFor={`lfw-dim-${key}`}>
                       {dimensions[key][0]} (мм)
-                      {current && (
-                        <span style={{ marginLeft: 6, fontWeight: 400, opacity: 0.75 }}>
-                          · {sources[current.source][0]}
-                        </span>
+                      {key === 'profileThickness' && comp.kind === 'arc' && (
+                        <span className="lfw-field-note"> · радиальная толщина дуги</span>
                       )}
+                      {current && <ProvenanceMark source={current.source} />}
                     </label>
                     <input
                       id={`lfw-dim-${key}`}
                       type="number"
                       min={0}
                       step="1"
-                      placeholder="Unknown"
+                      placeholder="Не задано"
                       value={current ? String(current.value) : ''}
                       onChange={(e) => updateCompDimension(key, e.target.value)}
                     />
                   </div>
                 );
-              })}
-            </div>
+              };
+              const filledSecondary = secondaryDims.filter((key) => comp.dimensions[key]);
+              return (
+                <>
+                  <div className="lfw-grid-3">{primaryDims.map(field)}</div>
+                  <details className="lfw-more" open={filledSecondary.length > 0 || undefined}>
+                    <summary>
+                      Другие размеры
+                      <span className="lfw-more-hint">
+                        {filledSecondary.length > 0 ? `заполнено ${filledSecondary.length}` : `${secondaryDims.length} полей`}
+                      </span>
+                    </summary>
+                    <div className="lfw-grid-3">{secondaryDims.map(field)}</div>
+                  </details>
+                </>
+              );
+            })()}
           </div>
 
           <div className="lfw-footer-nav">

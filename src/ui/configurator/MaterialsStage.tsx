@@ -414,10 +414,13 @@ export function MaterialsStage({
               })}
             </div>
 
+            <details className="lfw-more">
+              <summary>Добавить свою деталь</summary>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <input
                 type="text"
-                placeholder="Добавить свою деталь (например, Крепёжная обойма)"
+                aria-label="Название своей детали"
+                placeholder="Например, Крепёжная обойма"
                 value={customPartDraft}
                 onChange={(e) => setCustomPartDraft(e.target.value)}
                 onKeyDown={(e) => {
@@ -446,6 +449,7 @@ export function MaterialsStage({
                 <PlusIcon size={12} /> Добавить деталь
               </button>
             </div>
+            </details>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
               <h2>2. Основной материал ({effectiveSelectedPart.split(' / ')[0]})</h2>
@@ -505,9 +509,14 @@ export function MaterialsStage({
               </div>
             )}
 
+            <details className="lfw-more" open={Boolean(activeEntry?.materialDetail) || undefined}>
+              <summary>
+                Уточнить материал
+                <span className="lfw-more-hint">сплав, марка стали, толщина, сорт кожи</span>
+              </summary>
             <div className="lfw-field">
               <label htmlFor="lfw-material-detail">
-                Уточнение материала (сплав, марка стали, толщина, сорт кожи — опционально)
+                Уточнение материала (опционально)
               </label>
               <input
                 id="lfw-material-detail"
@@ -521,6 +530,7 @@ export function MaterialsStage({
                 }
               />
             </div>
+            </details>
 
             <h2>3. Визуальная отделка (Finish)</h2>
             <div className="lfw-finish-grid" role="group" aria-label="Выбор отделки поверхности">
@@ -557,20 +567,6 @@ export function MaterialsStage({
 
             <div className="lfw-grid-2">
               <div className="lfw-field">
-                <label htmlFor="lfw-finish-detail">Уточнение отделки / защита (лак, патина, фактура)</label>
-                <input
-                  id="lfw-finish-detail"
-                  type="text"
-                  placeholder={activeFinishSpec ? `Например, ${activeFinishSpec.shortHintRu}, матовый защитный лак` : 'Опционально'}
-                  value={activeEntry?.finishDetail ?? ''}
-                  onChange={(e) =>
-                    upsertMaterialForTarget(effectiveSelectedPart, {
-                      finishDetail: e.target.value || undefined,
-                    })
-                  }
-                />
-              </div>
-              <div className="lfw-field">
                 <label htmlFor="lfw-material-color">Цвет / RAL / физический образец (отдельное поле)</label>
                 <input
                   id="lfw-material-color"
@@ -598,6 +594,27 @@ export function MaterialsStage({
                 </button>
               ))}
             </div>
+
+            <details className="lfw-more" open={Boolean(activeEntry?.finishDetail) || undefined}>
+              <summary>
+                Уточнить отделку
+                <span className="lfw-more-hint">лак, патина, фактура, защита</span>
+              </summary>
+              <div className="lfw-field">
+                <label htmlFor="lfw-finish-detail">Уточнение отделки (опционально)</label>
+                <input
+                  id="lfw-finish-detail"
+                  type="text"
+                  placeholder={activeFinishSpec ? `Например, ${activeFinishSpec.shortHintRu}, матовый защитный лак` : 'Опционально'}
+                  value={activeEntry?.finishDetail ?? ''}
+                  onChange={(e) =>
+                    upsertMaterialForTarget(effectiveSelectedPart, {
+                      finishDetail: e.target.value || undefined,
+                    })
+                  }
+                />
+              </div>
+            </details>
 
             <label className="lfw-strict-box">
               <input

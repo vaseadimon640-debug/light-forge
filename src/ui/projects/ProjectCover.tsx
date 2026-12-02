@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { Project } from '@/domain/project';
+import { productTypes, type Project } from '@/domain/project';
 import { openProjectStore } from '@/storage/projects';
 import { LayersIcon } from '../icons';
 
@@ -36,7 +36,12 @@ export function ProjectCover({ project }: { project: Project }) {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [photo, project.id, project.updatedAt]);
-  return <div ref={element} className="atelier-project-cover">
-    {photo && url ? <img src={url} alt="" /> : <LayersIcon size={32} />}
+  return <div ref={element} className={`atelier-project-cover${photo ? '' : ' atelier-project-cover--empty'}`}>
+    {photo && url ? <img src={url} alt="" /> : photo ? <LayersIcon size={28} /> : (
+      <>
+        <LayersIcon size={24} />
+        <span>{productTypes[project.kind][0]} · без фото</span>
+      </>
+    )}
   </div>;
 }

@@ -220,3 +220,6 @@
   .lf-studio-banner .lf-btn { transition: none; }
   .vs-shell :is(.vs-toast, .vs-drawer, .vs-results-flow) { animation: none; }
 }
+
+/* Dashboard hero is shorter: the working card (“Продолжить работу”) comes first. */
+.lf-studio-banner.lf-studio-banner--compact { min-height: 136px; gap: var(--space-1); }

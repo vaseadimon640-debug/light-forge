@@ -55,6 +55,7 @@ export function ConfiguratorWizard() {
   const requestedProjectId = searchParams.get('rfqProject');
   const requestedNew = searchParams.get('new') === '1';
   const requestedExample = searchParams.get('example');
+  const requestedStep = WIZARD_STEPS.find((item) => item.id === searchParams.get('step'))?.id;
 
   const [history, setHistory] = useState(() => createWizardHistory(newProject()));
   // Session pool of original photo bytes; undo/redo never prunes it (see originalsForProject).
@@ -205,6 +206,8 @@ export function ConfiguratorWizard() {
               drawings: storedDrawings,
               storedUpdatedAt: existing.project.updatedAt,
             });
+            // ?step= (e.g. from “Продолжить работу” on the dashboard) opens the step that needs attention.
+            if (requestedStep) setStep(requestedStep);
 
             try {
               const compStore = await openCompositionStore();
@@ -243,7 +246,7 @@ export function ConfiguratorWizard() {
     return () => {
       active = false;
     };
-  }, [requestedExample, requestedNew, requestedProjectId, resetSession]);
+  }, [requestedExample, requestedNew, requestedProjectId, requestedStep, resetSession]);
 
   const persistSnapshot = useCallback(async (target: ProjectSnapshot, targetDrawings?: AttachedDrawing[], updateUrl = true): Promise<boolean> => {
     const valid = projectSchema.safeParse(target.project);

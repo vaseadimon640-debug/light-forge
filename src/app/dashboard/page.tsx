@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { EditIcon, FilePdfIcon, LayersIcon, SearchIcon } from '@/ui/icons';
+import { ContinueWork } from '@/ui/projects/ContinueWork';
 import { RecentWork } from '@/ui/projects/RecentWork';
 import { routes } from '@/ui/routes';
 
@@ -7,11 +8,12 @@ export const metadata = { title: 'Рабочий стол' };
 
 export default function Dashboard() {
   return <main className="atelier-page">
-    <header className="lf-studio-banner">
+    <header className="lf-studio-banner lf-studio-banner--compact">
       <h1>Рабочий стол</h1>
-      <p>Найдите светильник, соберите композицию или подготовьте запрос фабрике.</p>
+      <p>От фото светильника до спецификации и PDF для фабрики.</p>
       <div className="lf-studio-banner-actions"><Link className="lf-btn lf-studio-banner-primary" href={routes.newProject}>Новый проект</Link></div>
     </header>
+    <ContinueWork />
     <section className="atelier-actions" aria-label="Основные действия">
       <Link href={routes.search}><SearchIcon size={24} /><strong>Поиск по фото</strong><span>Найти модель и похожие светильники</span></Link>
       <Link href={routes.newProject}><EditIcon size={24} /><strong>Настроить светильник</strong><span>Пройти от референса до спецификации</span></Link>

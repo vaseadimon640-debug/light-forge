@@ -512,3 +512,24 @@
     justify-content: center;
   }
 }
+
+/* Revision comparison (“Что изменилось с vN”) */
+.lf-docs-diff { margin-top: var(--space-2); }
+.lf-docs-diff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  table-layout: fixed;
+}
+.lf-docs-diff-table :is(th, td) {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.lf-docs-diff-table thead th { color: var(--ink-muted); font-weight: 600; font-size: var(--text-xs); }
+.lf-docs-diff-table tbody th { font-weight: 600; color: var(--ink-primary); }
+.lf-docs-diff-table tbody th span { display: block; font-weight: 400; color: var(--ink-muted); font-size: var(--text-xs); }
+.lf-docs-diff-table td:nth-child(2) { color: var(--ink-muted); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+.lf-docs-diff-table td:nth-child(3) { color: var(--ink-primary); font-weight: 600; }
