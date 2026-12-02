@@ -16,6 +16,8 @@ import {
   type ProductType,
   type Project,
   type Unit,
+  withUserLightChoice,
+  withUserMaterialChoice,
 } from '@/domain/project';
 import { ChevronIcon, PlusIcon, ShieldIcon, TrashIcon } from '../icons';
 import { MeasurementInput } from './MeasurementInput';
@@ -35,7 +37,7 @@ type ComponentEditorProps = {
 
 const allDimensionKeys = Object.keys(dimensions) as DimensionKey[];
 const productTypeKeys = Object.keys(productTypes) as ProductType[];
-const materialKeys = Object.keys(materials) as Material['material'][];
+const materialKeys = Object.keys(materials) as NonNullable<Material['material']>[];
 const finishKeys = Object.keys(finishes) as NonNullable<Material['finish']>[];
 const directionKeys = Object.keys(directions) as NonNullable<Component['light']['directionId']>[];
 
@@ -85,7 +87,19 @@ export function ComponentEditor({
   function updateMaterial(materialId: string, updater: (item: Material) => Material) {
     update(current => ({
       ...current,
-      materials: current.materials.map(item => (item.id === materialId ? updater(item) : item)),
+      materials: current.materials.map(item => {
+        if (item.id !== materialId) return item;
+        // Fields the user edits here become user-supplied; untouched fields keep their provenance.
+        const next = updater(item);
+        const patch: Partial<Material> = {};
+        if (next.material !== item.material) patch.material = next.material;
+        if (next.finish !== item.finish || next.finishDetail !== item.finishDetail) {
+          patch.finish = next.finish;
+          patch.finishDetail = next.finishDetail;
+        }
+        if (next.color !== item.color) patch.color = next.color;
+        return withUserMaterialChoice(next, patch);
+      }),
     }));
   }
 
@@ -340,10 +354,7 @@ export function ComponentEditor({
                 onChange={event => {
                   const val = event.target.value as NonNullable<Component['light']['directionId']> | '';
                   update(current => {
-                    const nextLight = { ...current.light };
-                    if (val) nextLight.directionId = val;
-                    else delete nextLight.directionId;
-                    return { ...current, light: nextLight };
+                    return { ...current, light: withUserLightChoice(current.light, 'directionId', val || undefined) };
                   });
                 }}
               >
@@ -367,10 +378,7 @@ export function ComponentEditor({
                 onChange={event => {
                   const val = event.target.value as (typeof dimmingModes)[number] | '';
                   update(current => {
-                    const nextLight = { ...current.light };
-                    if (val) nextLight.dimming = val;
-                    else delete nextLight.dimming;
-                    return { ...current, light: nextLight };
+                    return { ...current, light: withUserLightChoice(current.light, 'dimming', val || undefined) };
                   });
                 }}
               >
@@ -394,10 +402,7 @@ export function ComponentEditor({
                 onChange={event => {
                   const val = event.target.value as (typeof ipRatings)[number] | '';
                   update(current => {
-                    const nextLight = { ...current.light };
-                    if (val) nextLight.ip = val;
-                    else delete nextLight.ip;
-                    return { ...current, light: nextLight };
+                    return { ...current, light: withUserLightChoice(current.light, 'ip', val || undefined) };
                   });
                 }}
               >
@@ -523,14 +528,15 @@ export function ComponentEditor({
                         <select
                           id={`mat-type-${mat.id}`}
                           className="lf-select"
-                          value={mat.material}
+                          value={mat.material ?? ''}
                           onChange={event =>
                             updateMaterial(mat.id, item => ({
                               ...item,
-                              material: event.target.value as Material['material'],
+                              material: (event.target.value || undefined) as Material['material'],
                             }))
                           }
                         >
+                          <option value="">Не выбран — на подтверждение фабрике</option>
                           {materialKeys.map(key => (
                             <option key={key} value={key}>
                               {materials[key][0]} ({materials[key][1]})

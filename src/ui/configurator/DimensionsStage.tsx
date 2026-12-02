@@ -213,7 +213,7 @@ export function DimensionsStage({
                         }`}
                       >
                         {match.category === 'verified_original'
-                          ? 'Оригинал в каталоге'
+                          ? 'Запись производителя · Original not verified'
                           : 'Похожая модель'}
                       </span>
                     </div>

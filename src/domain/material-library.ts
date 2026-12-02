@@ -4,7 +4,7 @@ import type { Material } from './project.ts';
 export type MaterialCategory = 'metals' | 'optics' | 'natural' | 'other';
 
 export type MaterialVisualSpec = {
-  key: Material['material'];
+  key: NonNullable<Material['material']>;
   category: MaterialCategory;
   swatchCss: string;
   tagRu: string;
@@ -204,10 +204,10 @@ export const RAL_QUICK_CHIPS = [
 ] as const;
 
 export type AiMaterialPaletteSuggestion = {
-  bodyMaterial?: Material['material'];
+  bodyMaterial?: NonNullable<Material['material']>;
   suggestedFinishes: NonNullable<Material['finish']>[];
-  suspensionMaterial?: Material['material'];
-  diffuserMaterial?: Material['material'];
+  suspensionMaterial?: NonNullable<Material['material']>;
+  diffuserMaterial?: NonNullable<Material['material']>;
   colorHint?: string;
   headlineRu: string;
   detailRu: string;
@@ -238,42 +238,40 @@ export function suggestMaterialsFromAiPhoto(
     pushFinish(aiPhoto.suspectedFinish.key);
   }
 
-  let bodyMaterial: Material['material'] | undefined = aiPhoto.suspectedMaterial.key ?? undefined;
+  let bodyMaterial: NonNullable<Material['material']> | undefined = aiPhoto.suspectedMaterial.key ?? undefined;
 
+  // Colour words only rank finishes. They never decide the base material: a gold-coloured body may be
+  // brass, plated steel or painted aluminium, so the material stays empty unless the analysis names it.
   if (/латун|золот|brass|gold|шампан|warm metal/i.test(paletteText)) {
-    if (!bodyMaterial) bodyMaterial = 'solidBrass';
     pushFinish('brushedBrass');
     pushFinish('naturalSatinBrass');
     pushFinish('antiqueBrass');
     pushFinish('polishedBrass');
   } else if (/бронз|bronze|коричнев|brown/i.test(paletteText)) {
-    if (!bodyMaterial) bodyMaterial = 'solidBrass';
     pushFinish('brushedBronze');
     pushFinish('burnishedBrass');
     pushFinish('antiqueBrass');
   } else if (/чёрн|черн|black|графит|anthracite/i.test(paletteText)) {
-    if (!bodyMaterial) bodyMaterial = 'aluminium';
     pushFinish('matteBlack');
     pushFinish('glossyBlack');
   } else if (/хром|никел|серебр|chrome|nickel|silver|steel/i.test(paletteText)) {
-    if (!bodyMaterial) bodyMaterial = 'stainlessSteel';
     pushFinish('satinNickel');
     pushFinish('polishedChrome');
   } else if (/бел|white/i.test(paletteText)) {
-    if (!bodyMaterial) bodyMaterial = 'aluminium';
     pushFinish('white');
   }
 
+  // Only a named material counts; the shape of a suspension (strap, rod, cable) does not reveal it.
   const suspText = (aiPhoto.suspensionType.value ?? '').toLowerCase();
-  const suspensionMaterial: Material['material'] | undefined = /кож|leather|ремен|strap/i.test(suspText)
+  const suspensionMaterial: NonNullable<Material['material']> | undefined = /кож|leather/i.test(suspText)
     ? 'genuineLeather'
-    : /трос|сталь|cable|wire/i.test(suspText)
+    : /нерж|stainless/i.test(suspText)
       ? 'stainlessSteel'
-      : /латун|brass|стерж|rod/i.test(suspText)
+      : /латун|brass/i.test(suspText)
         ? 'solidBrass'
         : undefined;
 
-  const diffuserMaterial: Material['material'] | undefined =
+  const diffuserMaterial: NonNullable<Material['material']> | undefined =
     aiPhoto.hasDiffuser.value === true
       ? /стекл|glass/i.test(aiPhoto.hasDiffuser.description ?? '')
         ? 'glass'

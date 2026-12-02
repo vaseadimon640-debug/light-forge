@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { GeminiDrawingAnalysis, GeminiPhotoAnalysis } from '@/ai/gemini-contract';
 import { createMyline } from '@/domain/myline';
-import { newProject, projectSchema, type Project } from '@/domain/project';
+import { newProject, projectSchema, withSourcedLightChoice, type Project } from '@/domain/project';
 import type { Composition } from '@/geometry/schema';
 import { openCompositionStore } from '@/storage/compositions';
 import { loadStudioPreferences } from '@/storage/preferences';
@@ -301,10 +301,10 @@ export function ConfiguratorWizard() {
             nextDims[k as keyof typeof nextDims] = v;
           }
         }
-        const nextLight = { ...comp.light };
-        if (importedComp.light.dimming && !manualFields.has('light:dimming')) {
-          nextLight.dimming = importedComp.light.dimming;
-        }
+        const nextLight =
+          importedComp.light.dimming && !manualFields.has('light:dimming')
+            ? withSourcedLightChoice(comp.light, 'dimming', importedComp.light.dimming, 'documentation')
+            : comp.light;
         return {
           ...p,
           name:
@@ -343,8 +343,12 @@ export function ConfiguratorWizard() {
         );
         setAiPhoto(nextPhotoRes);
         const photoProposals = buildPhotoProposals(workingProject, nextPhotoRes, manualFields);
+        // Materials guessed from a photo are never applied automatically: they are offered on the
+        // Materials step (AI palette) for an explicit choice. Other estimates are applied as `estimated`.
         const safeAutoIds = new Set(
-          photoProposals.filter((item) => item.defaultChecked).map((item) => item.id),
+          photoProposals
+            .filter((item) => item.defaultChecked && item.payload.kind !== 'material')
+            .map((item) => item.id),
         );
         workingProject = applyGeminiProposals(workingProject, photoProposals, safeAutoIds).project;
       }
@@ -354,8 +358,12 @@ export function ConfiguratorWizard() {
         nextDrawingRes = await requestGeminiDrawingAnalysis(firstDrawing.file);
         setAiDrawing(nextDrawingRes);
         const drawingProposals = buildDrawingProposals(workingProject, nextDrawingRes, manualFields);
+        // Drawing values are applied with their provenance; only cited ones arrive as `documentation`,
+        // and estimated materials wait for an explicit choice like photo guesses do.
         const safeAutoIds = new Set(
-          drawingProposals.filter((item) => item.defaultChecked).map((item) => item.id),
+          drawingProposals
+            .filter((item) => item.defaultChecked && !(item.payload.kind === 'material' && item.source !== 'documentation'))
+            .map((item) => item.id),
         );
         workingProject = applyGeminiProposals(workingProject, drawingProposals, safeAutoIds).project;
       }

@@ -218,10 +218,50 @@ const safeAxis = (value: number, source: Axis['source']): Axis => ({
   source,
 });
 
-const safeSize = (value: number, source: Axis['source']) => ({
-  value: Math.max(10, Math.round(value * 10) / 10),
-  source,
-});
+/** A size for the preview. If the value has to be clamped it is no longer the stated one, so it becomes an estimate. */
+const safeSize = (value: number, source: Axis['source']) => {
+  const rounded = Math.round(value * 10) / 10;
+  return rounded >= 10 ? { value: rounded, source } : { value: 10, source: 'estimated' as const };
+};
+
+/**
+ * Uses a stated measurement when it is plausible for the preview; otherwise falls back to a
+ * placeholder that is always labelled `estimated` (never the provenance of the rejected value).
+ */
+function usable(measure: Measurement | undefined, min: number, fallback: number): { value: number; source: Axis['source']; stated: boolean } {
+  if (measure && measure.value >= min) return { value: measure.value, source: measure.source, stated: true };
+  return { value: fallback, source: 'estimated', stated: false };
+}
+
+/**
+ * Solves the canonical arc (GEOMETRY.md) from its overall envelope: width W = 2(R+t)·sinθ and
+ * height H = R(1−cosθ) + t(1+cosθ), where t is half the radial thickness and θ ≤ 90° the half sweep.
+ * Returns chord = 2R·sinθ and rise = R(1−cosθ) of the centreline, or null when no ≤180° arc fits.
+ */
+export function solveArcFromEnvelope(widthMm: number, heightMm: number, radialThicknessMm: number): { chordMm: number; riseMm: number } | null {
+  const t = radialThicknessMm / 2;
+  if (!(widthMm > 2 * t) || !(heightMm > 2 * t)) return null;
+  const widthAt = (theta: number) => {
+    const cos = Math.cos(theta);
+    const radius = (heightMm - t * (1 + cos)) / (1 - cos);
+    return radius > t ? 2 * (radius + t) * Math.sin(theta) : Number.NaN;
+  };
+  // Width decreases monotonically from very large (flat arc) to its minimum at a half circle (θ = 90°).
+  let low = 1e-4;
+  let high = Math.PI / 2;
+  if (!(widthAt(high) <= widthMm + 1e-6)) return null;
+  for (let i = 0; i < 80; i += 1) {
+    const mid = (low + high) / 2;
+    const width = widthAt(mid);
+    if (Number.isNaN(width) || width < widthMm) high = mid;
+    else low = mid;
+  }
+  const theta = (low + high) / 2;
+  const cos = Math.cos(theta);
+  const radius = (heightMm - t * (1 + cos)) / (1 - cos);
+  if (!(radius > t)) return null;
+  return { chordMm: 2 * radius * Math.sin(theta), riseMm: radius * (1 - cos) };
+}
 
 function buildShapeForComponent(
   component: Component,
@@ -230,91 +270,82 @@ function buildShapeForComponent(
   const dims = component.dimensions;
 
   if (component.kind === 'ring') {
-    const outer = dims.outerDiameter ?? dims.width;
-    const inner = dims.innerDiameter;
-    const profH = dims.profileHeight ?? dims.height;
-    const outerVal = outer?.value && outer.value >= 60 ? outer.value : 800;
-    const innerVal =
-      inner?.value && inner.value > 0 && inner.value < outerVal - 10
-        ? inner.value
-        : Math.max(20, outerVal - 80);
-    const heightVal = profH?.value && profH.value >= 10 ? profH.value : 50;
-    const est = !outer || !inner || !profH;
-    if (est) notes.add('Часть габаритов кольца взята ориентировочно для 3D-предпросмотра.');
+    const outer = usable(dims.outerDiameter ?? dims.width, 60, 800);
+    const innerRaw = dims.innerDiameter;
+    const inner = innerRaw && innerRaw.value > 0 && innerRaw.value < outer.value - 10
+      ? { value: innerRaw.value, source: innerRaw.source, stated: true }
+      : { value: Math.max(20, outer.value - 80), source: 'estimated' as const, stated: false };
+    const profile = usable(dims.profileHeight ?? dims.height, 10, 50);
+    const est = !outer.stated || !inner.stated || !profile.stated;
+    if (est) notes.add('Часть габаритов кольца взята ориентировочно для 3D-предпросмотра (Оценка).');
     return {
       shape: {
         type: 'ring',
-        outerDiameterMm: safeSize(outerVal, outer ? outer.source : 'estimated'),
-        innerDiameterMm: safeSize(innerVal, inner ? inner.source : 'estimated'),
-        profileHeightMm: safeSize(heightVal, profH ? profH.source : 'estimated'),
+        outerDiameterMm: safeSize(outer.value, outer.source),
+        innerDiameterMm: safeSize(inner.value, inner.source),
+        profileHeightMm: safeSize(profile.value, profile.source),
       },
-      widthMm: outerVal,
-      depthMm: outerVal,
-      heightMm: heightVal,
+      widthMm: outer.value,
+      depthMm: outer.value,
+      heightMm: profile.value,
       estimated: est,
     };
   }
 
   if (component.kind === 'linear') {
-    const len = dims.length ?? dims.width;
-    const wid = dims.width && dims.length ? dims.width : dims.depth;
-    const h = dims.height ?? dims.profileHeight;
-    const lengthVal = len?.value && len.value >= 50 ? len.value : 1200;
-    const widthVal = wid?.value && wid.value >= 15 ? wid.value : 60;
-    const heightVal = h?.value && h.value >= 15 ? h.value : 70;
-    const est = !len || !wid || !h;
+    const length = usable(dims.length ?? dims.width, 50, 1200);
+    const width = usable(dims.width && dims.length ? dims.width : dims.depth, 15, 60);
+    const height = usable(dims.height ?? dims.profileHeight, 15, 70);
+    const est = !length.stated || !width.stated || !height.stated;
     if (est) notes.add('Часть габаритов линейного профиля показана оценочно.');
     return {
       shape: {
         type: 'linear',
-        lengthMm: safeSize(lengthVal, len ? len.source : 'estimated'),
-        widthMm: safeSize(widthVal, wid ? wid.source : 'estimated'),
-        heightMm: safeSize(heightVal, h ? h.source : 'estimated'),
+        lengthMm: safeSize(length.value, length.source),
+        widthMm: safeSize(width.value, width.source),
+        heightMm: safeSize(height.value, height.source),
       },
-      widthMm: lengthVal,
-      depthMm: widthVal,
-      heightMm: heightVal,
+      widthMm: length.value,
+      depthMm: width.value,
+      heightMm: height.value,
       estimated: est,
     };
   }
 
-  if (component.kind === 'arc') {
-    const chord = dims.width ?? dims.length;
-    const rise = dims.height;
-    const depth = dims.depth ?? dims.profileThickness;
-    const chordVal = chord?.value && chord.value >= 120 ? chord.value : 900;
-    const maxRise = chordVal / 2;
-    if (rise && rise.value > 20 && rise.value <= maxRise) {
-      const depthVal = depth?.value && depth.value >= 15 ? depth.value : 60;
-      const halfChord = chordVal / 2;
-      const radius = (halfChord ** 2 + rise.value ** 2) / (2 * rise.value);
-      const radialVal = Math.min(Math.max(20, depthVal), Math.max(20, radius * 1.4));
-      const est = !chord || !depth;
-      if (est) notes.add('Толщина сечения дуги показана оценочно.');
+  if (component.kind === 'arc' && dims.width && dims.height) {
+    // Component width/height are the arc's overall envelope, not its chord and rise.
+    const thickness = usable(dims.profileThickness, 5, 40);
+    const depth = usable(dims.depth, 5, 60);
+    const solved = solveArcFromEnvelope(dims.width.value, dims.height.value, thickness.value);
+    if (solved) {
+      const derivedSource: Axis['source'] =
+        !thickness.stated || [dims.width.source, dims.height.source, thickness.source].includes('estimated')
+          ? 'estimated'
+          : [dims.width.source, dims.height.source, thickness.source].includes('user') ? 'user' : 'documentation';
+      if (!thickness.stated) notes.add('Радиальная толщина дуги не задана — форма дуги показана оценочно.');
       return {
         shape: {
           type: 'arc',
-          chordMm: safeSize(chordVal, chord ? chord.source : 'estimated'),
-          riseMm: safeSize(rise.value, rise.source),
-          radialThicknessMm: safeSize(radialVal, 'estimated'),
-          depthMm: safeSize(depthVal, depth ? depth.source : 'estimated'),
+          // Not rounded: the resolver must reproduce the stated width and height exactly.
+          chordMm: { value: solved.chordMm, source: derivedSource },
+          riseMm: { value: solved.riseMm, source: derivedSource },
+          radialThicknessMm: safeSize(thickness.value, thickness.source),
+          depthMm: safeSize(depth.value, depth.source),
         },
-        widthMm: chordVal,
-        depthMm: depthVal,
-        heightMm: rise.value + radialVal,
-        estimated: est || true,
+        widthMm: dims.width.value,
+        depthMm: depth.value,
+        heightMm: dims.height.value,
+        estimated: derivedSource === 'estimated' || !depth.stated,
       };
     }
   }
 
-  // Honest parametric bounding envelope for chandeliers, pendants, arcs with H > W/2 (e.g., MYLINE U-arc), sconces, etc.
-  const w = dims.width ?? dims.outerDiameter ?? dims.length;
-  const d = dims.depth ?? dims.outerDiameter ?? dims.profileThickness;
-  const h = dims.height ?? dims.profileHeight;
-  const widthVal = w?.value && w.value >= 40 ? w.value : 600;
-  const depthVal = d?.value && d.value >= 30 ? d.value : Math.min(widthVal, 260);
-  const heightVal = h?.value && h.value >= 30 ? h.value : 450;
-  const est = !w || !d || !h;
+  // Honest parametric bounding envelope for chandeliers, pendants, arcs taller than a half circle
+  // (e.g. the MYLINE U-arc), sconces, etc.
+  const width = usable(dims.width ?? dims.outerDiameter ?? dims.length, 40, 600);
+  const depth = usable(dims.depth ?? dims.outerDiameter ?? dims.profileThickness, 30, Math.min(width.value, 260));
+  const height = usable(dims.height ?? dims.profileHeight, 30, 450);
+  const est = !width.stated || !depth.stated || !height.stated;
   if (est) {
     notes.add('Недостающие габариты показаны условным габаритным контуром (оценка).');
   }
@@ -324,13 +355,13 @@ function buildShapeForComponent(
     shape: {
       type: 'envelope',
       intendedShape,
-      widthMm: safeSize(widthVal, w ? w.source : 'estimated'),
-      depthMm: safeSize(depthVal, d ? d.source : 'estimated'),
-      heightMm: safeSize(heightVal, h ? h.source : 'estimated'),
+      widthMm: safeSize(width.value, width.source),
+      depthMm: safeSize(depth.value, depth.source),
+      heightMm: safeSize(height.value, height.source),
     },
-    widthMm: widthVal,
-    depthMm: depthVal,
-    heightMm: heightVal,
+    widthMm: width.value,
+    depthMm: depth.value,
+    heightMm: height.value,
     estimated: est,
   };
 }
@@ -524,7 +555,7 @@ export function buildPreviewCompositionFromProject(project: Project): PreviewCom
               type: 'round',
               diameterMm: safeSize(Math.max(200, maxAbsExitX * 2), 'estimated'),
             },
-      dropMm: safeSize(canopyDrop, firstDrop ? firstDrop.source : 'estimated'),
+      dropMm: safeSize(canopyDrop, firstDrop && canopyDrop === firstDrop.value ? firstDrop.source : 'estimated'),
       position: {
         x: safeAxis(0, 'estimated'),
         y: safeAxis(0, 'estimated'),
@@ -537,7 +568,7 @@ export function buildPreviewCompositionFromProject(project: Project): PreviewCom
           point: {
             x: safeAxis(0, 'estimated'),
             y: safeAxis(0, 'estimated'),
-            z: safeAxis(canopyDrop, firstDrop ? firstDrop.source : 'estimated'),
+            z: safeAxis(canopyDrop, firstDrop && canopyDrop === firstDrop.value ? firstDrop.source : 'estimated'),
           },
         },
       ],

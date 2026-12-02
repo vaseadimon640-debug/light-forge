@@ -7,6 +7,7 @@ import {
   type DimensionKey,
   type Measurement,
   type Project,
+  type Source,
 } from '../domain/project.ts';
 import { resolveComposition } from '../geometry/resolve.ts';
 import type { Composition } from '../geometry/schema.ts';
@@ -231,8 +232,17 @@ export function analyzeProjectReadiness(
       });
     } else {
       for (const mat of component.materials) {
-        if (mat.material === 'solidBrass') hasSolidBrass = true;
-        if (mat.material === 'genuineLeather') hasGenuineLeather = true;
+        const binding = mat.materialSource !== 'estimated';
+        if (binding && mat.material === 'solidBrass') hasSolidBrass = true;
+        if (binding && mat.material === 'genuineLeather') hasGenuineLeather = true;
+        if (!mat.material || mat.materialSource === 'estimated') {
+          unknownItems.push({
+            category: 'materials',
+            labelRu: `${component.name} · ${mat.part}: базовый материал${mat.material ? ' (оценка)' : ''}`,
+            labelEn: `${component.name} · ${mat.part}: Base material${mat.material ? ' (estimated)' : ''}`,
+            labelZh: `${component.name} · ${mat.part}：基材${mat.material ? '（估算）' : ''}`,
+          });
+        }
         if (!mat.finish && !mat.finishDetail) {
           unknownItems.push({
             category: 'materials',
@@ -403,7 +413,14 @@ export function buildDetailedRfq(input: unknown): DetailedRfq {
     }
 
     for (const mat of component.materials) {
-      const body = formatFinishLabel(mat.materialDetail, translate(materials[mat.material]));
+      const estimateTag = (source: Source | undefined) =>
+        source === 'estimated' ? [' (Estimated)', '（估算）'] : source === 'documentation' ? [' (Documentation)', '（文件）'] : ['', ''];
+      const [matEn, matZh] = estimateTag(mat.materialSource);
+      const [finEn, finZh] = estimateTag(mat.finishSource);
+      const [colEn, colZh] = estimateTag(mat.colorSource);
+      const body = mat.material
+        ? formatFinishLabel(mat.materialDetail, translate(materials[mat.material]))
+        : mat.materialDetail ? formatFinishLabel(mat.materialDetail, unknown) : unknown;
       const finish =
         mat.finishDetail || mat.finish
           ? formatFinishLabel(
@@ -411,20 +428,22 @@ export function buildDetailedRfq(input: unknown): DetailedRfq {
               mat.finish ? translate(finishes[mat.finish]) : pair('Custom finish', '定制表面处理'),
             )
           : unknown;
-      const colorEn = mat.color ? `Colour: ${mat.color}` : 'Colour: To be confirmed';
-      const colorZh = mat.color ? `颜色：${mat.color}` : '颜色：待确认';
+      const colorEn = mat.color ? `Colour: ${mat.color}${colEn}` : 'Colour: To be confirmed';
+      const colorZh = mat.color ? `颜色：${mat.color}${colZh}` : '颜色：待确认';
+      // Binding substitution rules only apply to a material the user or documentation confirmed.
+      const bindingMaterial = mat.materialSource === 'estimated' ? undefined : mat.material;
       const policyEn =
-        mat.material === 'solidBrass'
+        bindingMaterial === 'solidBrass'
           ? 'Solid brass only (no plated substitutes)'
-          : mat.material === 'genuineLeather'
+          : bindingMaterial === 'genuineLeather'
             ? 'Genuine leather only (no PU/PVC)'
             : project.strictMaterials
               ? 'No substitution without written approval'
               : 'Confirm specification';
       const policyZh =
-        mat.material === 'solidBrass'
+        bindingMaterial === 'solidBrass'
           ? '须实心黄铜（禁镀层替代）'
-          : mat.material === 'genuineLeather'
+          : bindingMaterial === 'genuineLeather'
             ? '须真皮（禁 PU/PVC）'
             : project.strictMaterials
               ? '未经书面批准不得替换'
@@ -436,8 +455,8 @@ export function buildDetailedRfq(input: unknown): DetailedRfq {
           `${lineIndex}. ${component.name} · ${mat.part}（每套 ×${component.quantity} · 合计 ${totalQty}）`,
         ),
         pair(
-          `Material: ${localize(body, 'en')} | Finish: ${localize(finish, 'en')} | ${colorEn} | ${policyEn}`,
-          `基材：${localize(body, 'zh')} | 表面处理：${localize(finish, 'zh')} | ${colorZh} | ${policyZh}`,
+          `Material: ${localize(body, 'en')}${mat.material ? matEn : ''} | Finish: ${localize(finish, 'en')}${mat.finish || mat.finishDetail ? finEn : ''} | ${colorEn} | ${policyEn}`,
+          `基材：${localize(body, 'zh')}${mat.material ? matZh : ''} | 表面处理：${localize(finish, 'zh')}${mat.finish || mat.finishDetail ? finZh : ''} | ${colorZh} | ${policyZh}`,
         ),
       ]);
       lineIndex += 1;

@@ -324,22 +324,24 @@ test('real PDF drawing analysis converts units to mm, preserves Confirmed/Estima
       async generateJson({ inlineData }) {
         assert.equal(inlineData?.mimeType, 'application/pdf');
         return JSON.stringify({
-          width: { value: 90, unit: 'cm', originalText: '90 cm', status: 'confirmed' },
-          height: { value: 27.56, unit: 'in', originalText: '27.56 in', status: 'confirmed' },
+          // Cited values (page + verbatim snippet) may count as documentation…
+          width: { value: 90, unit: 'cm', originalText: '90 cm', status: 'confirmed', page: 1, snippet: 'W 90 cm' },
+          height: { value: 27.56, unit: 'in', originalText: '27.56 in', status: 'confirmed', page: 1, snippet: 'H 27.56 in' },
+          // …while a “confirmed” claim without a citation is only an estimate.
           depth: { value: 0.06, unit: 'm', originalText: '0.06 m', status: 'confirmed' },
           diameter: { value: 900, unit: 'mm', originalText: 'Ø900 mm', status: 'confirmed' },
           innerDiameter: { value: 840, unit: 'mm', originalText: 'Ø840 mm', status: 'estimated' },
           profileHeight: { value: 45, unit: 'mm', originalText: '45 mm', status: 'confirmed' },
           profileThickness: { value: null, unit: null, originalText: null, status: 'unknown' },
-          wattageW: { value: 48, originalText: '48 W', status: 'confirmed' },
+          wattageW: { value: 48, originalText: '48 W', status: 'confirmed', page: 1, snippet: '48 W' },
           lumensLm: { value: 4725, originalText: '4725 lm', status: 'confirmed' },
           cctK: { value: 3000, originalText: '3000K', status: 'confirmed' },
           cri: { value: 90, originalText: 'CRI >90', status: 'confirmed' },
           voltage: { value: '220–240V AC 50/60Hz', originalText: '220-240V AC', status: 'confirmed' },
-          ipRating: { value: 'IP 20', originalText: 'IP20', status: 'confirmed' },
-          dimming: { value: 'DALI / Push', originalText: 'DALI', status: 'confirmed' },
+          ipRating: { value: 'IP 20', originalText: 'IP20', status: 'confirmed', page: 1, snippet: 'IP20' },
+          dimming: { value: 'DALI / Push', originalText: 'DALI', status: 'confirmed', page: 1, snippet: 'DALI / Push' },
           materials: [
-            { part: 'Кольцо / Ring', materialKey: 'solidBrass', label: 'Solid brass', status: 'confirmed' },
+            { part: 'Кольцо / Ring', materialKey: 'solidBrass', label: 'Solid brass', status: 'confirmed', page: 1, snippet: 'Solid brass' },
             { part: 'Подвес / Strap', materialKey: 'genuineLeather', label: 'Genuine leather', status: 'confirmed' },
           ],
           finishes: [
@@ -373,6 +375,12 @@ test('real PDF drawing analysis converts units to mm, preserves Confirmed/Estima
   assert.equal(drawing.dimensionsMm.width.source, 'documentation');
   assert.equal(drawing.dimensionsMm.height.value, 700.02);
   assert.equal(drawing.dimensionsMm.depth.value, 60);
+  assert.equal(drawing.dimensionsMm.depth.status, 'estimated', 'confirmed without page/snippet is downgraded');
+  assert.equal(drawing.dimensionsMm.depth.source, 'estimated');
+  assert.equal(drawing.dimensionsMm.diameter.source, 'estimated');
+  assert.equal(drawing.electrical.ipRating.source, 'documentation');
+  assert.equal(drawing.materials.find(item => item.materialKey === 'solidBrass')?.source, 'documentation');
+  assert.equal(drawing.materials.find(item => item.materialKey === 'genuineLeather')?.source, 'estimated');
   assert.equal(drawing.dimensionsMm.innerDiameter.status, 'estimated');
   assert.equal(drawing.dimensionsMm.innerDiameter.source, 'estimated');
   assert.equal(drawing.dimensionsMm.profileThickness.value, null);
@@ -397,8 +405,13 @@ test('real PDF drawing analysis converts units to mm, preserves Confirmed/Estima
   assert.equal(applied.project.components[0].dimensions.height?.source, 'documentation');
   assert.equal(applied.project.components[0].light.watts?.value, 48);
   assert.equal(applied.project.components[0].light.ip, 'IP20');
+  assert.equal(applied.project.components[0].light.sources?.ip, 'documentation');
   assert.equal(applied.project.components[0].light.dimming, 'DALI');
   assert.equal(applied.project.components[0].materials.length, 2);
+  const [brass, leather] = applied.project.components[0].materials;
+  assert.equal(brass.materialSource, 'documentation');
+  assert.equal(leather.materialSource, 'estimated', 'an uncited material stays an estimate');
+  assert.equal(applied.project.components[0].dimensions.depth?.source, 'estimated');
 });
 
 test('Gemini HTTP route handlers enforce no-store, CSRF cross-site guard, and content-type validation', async () => {

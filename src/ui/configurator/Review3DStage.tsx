@@ -144,12 +144,13 @@ export function Review3DStage({
           resolved: resolveComposition(linkedComposition),
           isEstimatedPreview: false,
           notes: [] as string[],
+          linked: true,
         };
       } catch {
         // Fallback to generated preview if linked composition has an issue
       }
     }
-    return buildPreviewCompositionFromProject(project);
+    return { ...buildPreviewCompositionFromProject(project), linked: false };
   }, [linkedComposition, project]);
 
   const audit = useMemo(
@@ -192,13 +193,10 @@ export function Review3DStage({
           const store = await openCompositionStore();
           try {
             const existing = await store.list();
+            // Only a composition saved in 3D Studio is linked. The estimated preview is never stored:
+            // Studio opens it as an unsaved draft so placeholder levels cannot reach the RFQ unseen.
             const match = existing.find((item) => item.composition.projectId === project.id);
-            if (match) {
-              onCompositionLinked(match.composition);
-            } else {
-              await store.save(preview3d.composition);
-              onCompositionLinked(preview3d.composition);
-            }
+            if (match) onCompositionLinked(match.composition);
           } finally {
             store.close();
           }
@@ -348,12 +346,14 @@ export function Review3DStage({
             <h2 style={{ margin: 0 }}>Интерактивный 3D-предпросмотр</h2>
             <span
               className={`lf-badge ${
-                linkedComposition ? 'lf-badge--documentation' : 'lf-badge--estimated'
+                preview3d.linked ? 'lf-badge--user' : linkedComposition ? 'lf-badge--danger' : 'lf-badge--estimated'
               }`}
             >
-              {linkedComposition
-                ? `Связанная 3D-композиция: ${linkedComposition.name}`
-                : 'Предпросмотр по параметрам проекта · оценочно'}
+              {preview3d.linked && linkedComposition
+                ? `3D-композиция из 3D Studio: ${linkedComposition.name}`
+                : linkedComposition
+                  ? 'Связанная 3D-композиция содержит ошибку · показан оценочный предпросмотр'
+                  : 'Предпросмотр по параметрам проекта · оценочно'}
             </span>
           </div>
 

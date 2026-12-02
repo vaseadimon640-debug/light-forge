@@ -3640,6 +3640,12 @@ components:
                             - stone
                             - ceramic
                             - custom
+                        materialSource:
+                          type: string
+                          enum:
+                            - user
+                            - documentation
+                            - estimated
                         materialDetail:
                           type: string
                           maxLength: 1000
@@ -3658,16 +3664,27 @@ components:
                             - glossyBlack
                             - white
                             - custom
+                        finishSource:
+                          type: string
+                          enum:
+                            - user
+                            - documentation
+                            - estimated
                         finishDetail:
                           type: string
                           maxLength: 1000
                         color:
                           type: string
                           maxLength: 120
+                        colorSource:
+                          type: string
+                          enum:
+                            - user
+                            - documentation
+                            - estimated
                       required:
                         - id
                         - part
-                        - material
                       additionalProperties: false
                   light:
                     type: object
@@ -3809,6 +3826,23 @@ components:
                           - IP54
                           - IP65
                           - IP67
+                      sources:
+                        type: object
+                        propertyNames:
+                          type: string
+                          enum:
+                            - ledType
+                            - directionId
+                            - voltage
+                            - driver
+                            - dimming
+                            - ip
+                        additionalProperties:
+                          type: string
+                          enum:
+                            - user
+                            - documentation
+                            - estimated
                     additionalProperties: false
                 required:
                   - id
@@ -5132,6 +5166,12 @@ components:
                             - stone
                             - ceramic
                             - custom
+                        materialSource:
+                          type: string
+                          enum:
+                            - user
+                            - documentation
+                            - estimated
                         materialDetail:
                           type: string
                           maxLength: 1000
@@ -5150,16 +5190,27 @@ components:
                             - glossyBlack
                             - white
                             - custom
+                        finishSource:
+                          type: string
+                          enum:
+                            - user
+                            - documentation
+                            - estimated
                         finishDetail:
                           type: string
                           maxLength: 1000
                         color:
                           type: string
                           maxLength: 120
+                        colorSource:
+                          type: string
+                          enum:
+                            - user
+                            - documentation
+                            - estimated
                       required:
                         - id
                         - part
-                        - material
                       additionalProperties: false
                   light:
                     type: object
@@ -5301,6 +5352,23 @@ components:
                           - IP54
                           - IP65
                           - IP67
+                      sources:
+                        type: object
+                        propertyNames:
+                          type: string
+                          enum:
+                            - ledType
+                            - directionId
+                            - voltage
+                            - driver
+                            - dimming
+                            - ip
+                        additionalProperties:
+                          type: string
+                          enum:
+                            - user
+                            - documentation
+                            - estimated
                     additionalProperties: false
                 required:
                   - id

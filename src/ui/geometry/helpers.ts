@@ -376,7 +376,9 @@ export function computeElementDistances(resolved: ResolvedComposition): ElementP
   return pairs;
 }
 
-const axisVal = (value: number, source: Axis['source'] = 'user'): Axis => ({ value, source });
+// Defaults for newly added elements and canopies are placeholders, not measurements: they are
+// labelled `estimated` until the user types a value (AxisInput then records it as `user`).
+const axisVal = (value: number, source: Axis['source'] = 'estimated'): Axis => ({ value, source });
 const makePoint = (x: number, y: number, z: number): Point => ({
   x: axisVal(x),
   y: axisVal(y),

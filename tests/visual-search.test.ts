@@ -55,7 +55,7 @@ test('creating an RFQ imports documented variant dimensions and preserves the su
   assert.equal(projectFromSearch(result).project.components[0].dimensions.width, undefined);
 });
 
-test('an RFQ for a catalogue alternative uses only the documented data for the selected SKU', async () => {
+test('a similar model never lends its datasheet to the RFQ; a manufacturer record uses only its documented SKU data', async () => {
   const response = await POST(new Request('http://lf/api/visual-search', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -69,7 +69,17 @@ test('an RFQ for a catalogue alternative uses only the documented data for the s
   assert.equal(originalVerified, false);
   const variant = result.variants?.find(item => item.sku === 'ICBA02');
   assert.ok(variant);
-  const { project } = projectFromSearch(result, { ...variant, widthMm: 1 });
+
+  // A visual alternative is another product: no SKU, dimensions or dimming are copied.
+  const alternative = projectSchema.parse(projectFromSearch(result, variant).project);
+  assert.equal(alternative.code, '');
+  assert.deepEqual(alternative.components[0].dimensions, {});
+  assert.equal(alternative.components[0].light.dimming, undefined);
+  assert.match(alternative.notes, /Original not verified/);
+
+  // The manufacturer record itself (chosen by name) carries its documented SKU data.
+  const record = { ...result, category: 'verified_original' as const, evidence: 'manufacturer_catalogue' as const };
+  const { project } = projectFromSearch(record, { ...variant, widthMm: 1 });
   const [component] = projectSchema.parse(project).components;
   assert.equal(project.code, 'ICBA02');
   assert.deepEqual(component.dimensions, {
@@ -78,10 +88,11 @@ test('an RFQ for a catalogue alternative uses only the documented data for the s
     height: { value: 700, source: 'documentation' },
   });
   assert.equal(component.light.dimming, 'DALI');
+  assert.equal(component.light.sources?.dimming, 'documentation');
   assert.equal(component.light.watts, undefined);
   assert.equal(component.light.directionId, undefined);
-  assert.equal(projectFromSearch({ ...result, evidence: 'user_link' }, variant).project.code, '');
-  assert.equal(projectFromSearch(result, { ...variant, sku: 'UNKNOWN' }).project.code, '');
+  assert.equal(projectFromSearch({ ...record, evidence: 'user_link' }, variant).project.code, '');
+  assert.equal(projectFromSearch(record, { ...variant, sku: 'UNKNOWN' }).project.code, '');
 });
 
 test('Gemini discovery chooses only an approved listed generation model', () => {

@@ -186,6 +186,60 @@ test('MYLINE: 4 arcs, unknown tabletop, desktop 3D, bilingual PDF and reopening'
   }
 });
 
+test('MYLINE: “Edit in 3D Studio” opens an unsaved draft and never links the estimated preview to the RFQ', async () => {
+  const context = await newContext(desktop);
+  try {
+    const page = await context.newPage();
+    const errors = watchErrors(page);
+    await loadMyline(page);
+    await openStep(page, 'studio3d');
+    await page.getByRole('button', { name: /Редактировать в 3D Studio/ }).click();
+    await page.waitForURL(/\/geometry\?rfqProject=/);
+    const projectId = new URL(page.url()).searchParams.get('rfqProject');
+    assert.ok(projectId);
+    await page.getByText('Черновик 3D по проекту «MYLINE»', { exact: false }).first().waitFor({ timeout: 15_000 });
+    await assertSceneRendered(page);
+
+    // Nothing was stored for this project, so the wizard still shows the estimated preview.
+    const stored = await page.evaluate(async id => new Promise<number>(async (resolve, reject) => {
+      // Never create the database from the test: an empty v1 database would break the app's upgrade.
+      if (!(await indexedDB.databases()).some(db => db.name === 'light-forge-geometry')) { resolve(0); return; }
+      const open = indexedDB.open('light-forge-geometry');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const names = [...db.objectStoreNames];
+        if (!names.length) { db.close(); resolve(0); return; }
+        const request = db.transaction(names[0], 'readonly').objectStore(names[0]).getAll();
+        request.onsuccess = () => {
+          db.close();
+          resolve((request.result as { composition?: { projectId?: string } }[])
+            .filter(item => item.composition?.projectId === id).length);
+        };
+        request.onerror = () => { db.close(); reject(request.error); };
+      };
+    }), projectId);
+    assert.equal(stored, 0, 'the estimated preview is not saved as a linked composition');
+
+    await page.goto(`/configure?rfqProject=${encodeURIComponent(projectId)}`);
+    await page.getByText('Сохранено', { exact: true }).first().waitFor({ timeout: 15_000 });
+    await openStep(page, 'studio3d');
+    await page.getByText('Предпросмотр по параметрам проекта · оценочно').first().waitFor();
+
+    let rfqBody: Buffer | null = null;
+    await page.route('**/api/rfq/detailed**', async route => { rfqBody = route.request().postDataBuffer(); await route.continue(); });
+    const downloadPromise = page.waitForEvent('download', { timeout: 60_000 });
+    await page.getByRole('button', { name: /Сформировать и скачать/ }).click();
+    await downloadPromise;
+    assert.ok(rfqBody);
+    const input = multipartInput(rfqBody) as { composition?: unknown };
+    assert.equal(input.composition, undefined, 'no composition is sent with the RFQ');
+    assert.deepEqual(errors, [], 'console is clean');
+  } finally {
+    await context.close();
+  }
+});
+
 test('MYLINE on a 375 px phone: wizard fits the screen and the 3D preview renders', async () => {
   const context = await newContext(phone, true);
   try {

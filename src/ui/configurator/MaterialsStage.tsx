@@ -12,7 +12,9 @@ import {
 import {
   finishes,
   materials,
+  materialNames,
   productTypes,
+  withUserMaterialChoice,
   type Material,
   type Project,
 } from '@/domain/project';
@@ -118,11 +120,12 @@ export function MaterialsStage({
       components: p.components.map((item, idx) => {
         if (!forceAll && idx !== safeIdx) return item;
         const foundIdx = item.materials.findIndex((m) => partMatches(m.part, partName));
+        // A new part starts without a base material: choosing a finish or colour never implies one.
         const base: Material =
           foundIdx >= 0
             ? item.materials[foundIdx]
-            : { id: crypto.randomUUID(), part: partName, material: 'solidBrass' };
-        const nextEntry: Material = { ...base, ...patch };
+            : { id: crypto.randomUUID(), part: partName };
+        const nextEntry: Material = withUserMaterialChoice(base, patch);
         const nextList =
           foundIdx >= 0
             ? item.materials.map((m, i) => (i === foundIdx ? nextEntry : m))
@@ -153,7 +156,15 @@ export function MaterialsStage({
         if (!applyToAllComponents && idx !== safeIdx) return item;
         let nextMaterials = [...item.materials];
 
-        const upsert = (partLabel: string, patch: Partial<Material> & { material: Material['material'] }) => {
+        // AI palette values are photo-based guesses: they stay marked as estimates in the RFQ
+        // and never turn into binding “no substitution” requirements until the user picks them.
+        const upsert = (partLabel: string, proposal: Partial<Material> & { material: NonNullable<Material['material']> }) => {
+          const patch: Partial<Material> = {
+            ...proposal,
+            materialSource: 'estimated',
+            ...(proposal.finish ? { finishSource: 'estimated' as const } : {}),
+            ...(proposal.color ? { colorSource: 'estimated' as const } : {}),
+          };
           const i = nextMaterials.findIndex((m) => partMatches(m.part, partLabel));
           if (i >= 0) {
             nextMaterials[i] = { ...nextMaterials[i], ...patch };
@@ -193,7 +204,7 @@ export function MaterialsStage({
   function handleAddCustomPart() {
     const clean = customPartDraft.trim();
     if (!clean) return;
-    upsertMaterialForTarget(clean, { material: 'solidBrass' });
+    upsertMaterialForTarget(clean, {});
     setSelectedPart(clean);
     setCustomPartDraft('');
   }
@@ -202,9 +213,9 @@ export function MaterialsStage({
   const primary = photos.find((p) => p.id === project.primaryPhotoId) ?? photos[0];
   const primaryUrl = primary ? photoUrls[primary.id] : undefined;
 
-  const activeMaterialSpec = MATERIAL_VISUALS.find(
-    (m) => m.key === (activeEntry?.material ?? 'solidBrass'),
-  );
+  const activeMaterialSpec = activeEntry?.material
+    ? MATERIAL_VISUALS.find((m) => m.key === activeEntry.material)
+    : undefined;
   const activeFinishSpec = FINISH_VISUALS.find((f) => f.key === activeEntry?.finish);
 
   return (
@@ -266,7 +277,7 @@ export function MaterialsStage({
                     >
                       <span
                         className="lfw-swatch-dot"
-                        style={{ background: finVis?.swatchCss ?? matVis?.swatchCss ?? '#b89143' }}
+                        style={{ background: finVis?.swatchCss ?? matVis?.swatchCss ?? 'var(--atelier-edge)' }}
                         aria-hidden="true"
                       />
                       <div style={{ minWidth: 0, flex: 1 }}>
@@ -274,8 +285,10 @@ export function MaterialsStage({
                           {entry.part.split(' / ')[0]}
                         </div>
                         <div className="lf-field-hint" style={{ fontSize: 11 }}>
-                          {materials[entry.material][0]}
+                          {materialNames(entry.material)[0]}
+                          {entry.materialSource === 'estimated' ? ' (оценка AI)' : ''}
                           {entry.finish ? ` · ${finishes[entry.finish][0]}` : ''}
+                          {entry.finish && entry.finishSource === 'estimated' ? ' (оценка AI)' : ''}
                           {entry.color ? ` · ${entry.color}` : ''}
                         </div>
                       </div>

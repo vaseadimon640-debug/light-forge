@@ -207,6 +207,19 @@ export function normalizeDimmingMode(
   return null;
 }
 
+/**
+ * A value read by the model only counts as documented when it cites where it was read:
+ * a page number and a verbatim snippet. Otherwise a `confirmed` claim is downgraded to `estimated`.
+ */
+export function evidencedStatus(raw: {
+  status: CertaintyStatus;
+  page?: number | null;
+  snippet?: string | null;
+}): CertaintyStatus {
+  if (raw.status !== 'confirmed') return raw.status;
+  return raw.page && raw.snippet?.trim() ? 'confirmed' : 'estimated';
+}
+
 export function statusToSource(status: CertaintyStatus): 'documentation' | 'estimated' | 'unknown' {
   if (status === 'confirmed') return 'documentation';
   if (status === 'estimated') return 'estimated';
@@ -1108,7 +1121,7 @@ export function createGeminiService(deps: GeminiServiceDeps = {}) {
       const extraWarnings = [...d.warnings];
       const safeFileName = file.name.slice(0, 255);
 
-      function buildProvenance(raw: {
+      function buildProvenance(input: {
         page?: number | null;
         snippet?: string | null;
         dimensionLabel?: string | null;
@@ -1116,6 +1129,7 @@ export function createGeminiService(deps: GeminiServiceDeps = {}) {
         originalText?: string | null;
         status: CertaintyStatus;
       }) {
+        const raw = { ...input, status: evidencedStatus(input) };
         if (raw.status === 'unknown') return undefined;
         return {
           fileName: safeFileName,
@@ -1172,8 +1186,8 @@ export function createGeminiService(deps: GeminiServiceDeps = {}) {
           value: converted.mm,
           ...(raw.originalText ? { originalText: raw.originalText } : {}),
           ...(raw.unit ? { originalUnit: raw.unit } : {}),
-          status: raw.status,
-          source: statusToSource(raw.status),
+          status: evidencedStatus(raw),
+          source: statusToSource(evidencedStatus(raw)),
           ...(provenance ? { provenance } : {}),
         };
       }
@@ -1200,8 +1214,8 @@ export function createGeminiService(deps: GeminiServiceDeps = {}) {
         return {
           value: raw.value,
           ...(raw.originalText ? { originalText: raw.originalText } : {}),
-          status: raw.status,
-          source: statusToSource(raw.status),
+          status: evidencedStatus(raw),
+          source: statusToSource(evidencedStatus(raw)),
           ...(provenance ? { provenance } : {}),
         };
       }
@@ -1217,8 +1231,8 @@ export function createGeminiService(deps: GeminiServiceDeps = {}) {
         return {
           value: raw.value.trim(),
           ...(raw.originalText ? { originalText: raw.originalText } : {}),
-          status: raw.status,
-          source: statusToSource(raw.status),
+          status: evidencedStatus(raw),
+          source: statusToSource(evidencedStatus(raw)),
           ...(provenance ? { provenance } : {}),
         };
       }
@@ -1292,15 +1306,15 @@ export function createGeminiService(deps: GeminiServiceDeps = {}) {
           ipRating: {
             value: ipNormalized,
             ...(d.ipRating.value ? { rawValue: d.ipRating.value.slice(0, 40) } : {}),
-            status: ipNormalized ? d.ipRating.status : 'unknown',
-            source: ipNormalized ? statusToSource(d.ipRating.status) : 'unknown',
+            status: ipNormalized ? evidencedStatus(d.ipRating) : 'unknown',
+            source: ipNormalized ? statusToSource(evidencedStatus(d.ipRating)) : 'unknown',
             ...(ipProv ? { provenance: ipProv } : {}),
           },
           dimming: {
             value: dimNormalized,
             ...(d.dimming.value ? { rawValue: d.dimming.value.slice(0, 80) } : {}),
-            status: dimNormalized ? d.dimming.status : 'unknown',
-            source: dimNormalized ? statusToSource(d.dimming.status) : 'unknown',
+            status: dimNormalized ? evidencedStatus(d.dimming) : 'unknown',
+            source: dimNormalized ? statusToSource(evidencedStatus(d.dimming)) : 'unknown',
             ...(dimProv ? { provenance: dimProv } : {}),
           },
         },
@@ -1316,8 +1330,8 @@ export function createGeminiService(deps: GeminiServiceDeps = {}) {
               part: item.part.trim(),
               materialKey: item.materialKey,
               label: item.label.trim(),
-              status: item.status,
-              source: statusToSource(item.status),
+              status: evidencedStatus(item),
+              source: statusToSource(evidencedStatus(item)),
               ...(prov ? { provenance: prov } : {}),
             };
           }),
@@ -1334,8 +1348,8 @@ export function createGeminiService(deps: GeminiServiceDeps = {}) {
               finishKey: item.finishKey,
               label: item.label.trim(),
               ...(item.color?.trim() ? { color: item.color.trim() } : {}),
-              status: item.status,
-              source: statusToSource(item.status),
+              status: evidencedStatus(item),
+              source: statusToSource(evidencedStatus(item)),
               ...(prov ? { provenance: prov } : {}),
             };
           }),

@@ -14,6 +14,7 @@ import {
   type SavedComposition,
 } from '@/storage/compositions';
 import { openProjectStore } from '@/storage/projects';
+import { buildPreviewCompositionFromProject } from '@/ui/configurator/installationAnd3d';
 import { CanopiesTab, SuspensionsTab } from './CanopiesSuspensionsTab';
 import { CompositionLibraryModal } from './CompositionLibraryModal';
 import { ElementsTab } from './ElementsTab';
@@ -164,10 +165,22 @@ export function GeometryWorkspace() {
         // Ignore geometry store errors
       }
 
-      if (active && loadedProjects.some(p => p.id === urlProjectId)) {
-        setComposition(cur => linkCompositionToProject(cur, urlProjectId));
-        const target = loadedProjects.find(p => p.id === urlProjectId);
-        if (target) showToast(`Композиция привязана к проекту «${target.name}»`);
+      const target = active ? loadedProjects.find(p => p.id === urlProjectId) : undefined;
+      if (target) {
+        // No saved layout yet: start from the project's own parameters instead of an unrelated example.
+        // Missing positions and levels stay marked as estimates; nothing is stored until the user saves.
+        try {
+          const draft = buildPreviewCompositionFromProject(target).composition;
+          loadedSavedIdRef.current = null;
+          setComposition(draft);
+          const firstEl = draft.elements[0]?.id ?? '';
+          setSelectedElementId(firstEl);
+          setSelection(firstEl ? { kind: 'element', id: firstEl } : null);
+          showToast(`Черновик 3D по проекту «${target.name}»: оценочные значения помечены «Оценка». Сохраните, чтобы связать с RFQ`);
+        } catch {
+          setComposition(cur => linkCompositionToProject(cur, urlProjectId));
+          showToast(`Композиция привязана к проекту «${target.name}»`);
+        }
       }
     }
 

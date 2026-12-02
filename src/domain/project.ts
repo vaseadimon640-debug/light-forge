@@ -102,15 +102,35 @@ const source = z.enum(['user', 'documentation', 'estimated']);
 const measurement = (value: z.ZodNumber) => z.strictObject({ value, source });
 export const measureMmSchema = measurement(mm);
 export const dimensionKeySchema = z.enum(Object.keys(dimensions) as [keyof typeof dimensions, ... (keyof typeof dimensions)[]]);
+export const unspecifiedMaterial = ['Материал не выбран', 'To be confirmed by manufacturer', '待制造商确认'] as const;
+/** Localised names of a base material, or the “to be confirmed” triple when none was chosen. */
+export function materialNames(key: keyof typeof materials | undefined): readonly [string, string, string] {
+  return key ? materials[key] : unspecifiedMaterial;
+}
+
+export const sourceSchema = source;
+export type Source = z.infer<typeof source>;
+/**
+ * Material, finish and colour are separate decisions. `material` stays empty until someone chooses it:
+ * picking a finish or a colour never implies a base material. A missing `*Source` means the value
+ * was chosen by the user in the editor; AI or catalogue proposals record `estimated`/`documentation`.
+ */
 const requiredMaterialSchema = z.strictObject({
   id,
   part: name,
-  material: z.enum(Object.keys(materials) as [keyof typeof materials, ... (keyof typeof materials)[]]),
+  material: z.enum(Object.keys(materials) as [keyof typeof materials, ... (keyof typeof materials)[]]).optional(),
+  materialSource: source.optional(),
   materialDetail: note.optional(),
   finish: z.enum(Object.keys(finishes) as [keyof typeof finishes, ... (keyof typeof finishes)[]]).optional(),
+  finishSource: source.optional(),
   finishDetail: note.optional(),
   color: z.string().trim().max(120).optional(),
+  colorSource: source.optional(),
 });
+
+/** Enumerated light fields that carry provenance in `light.sources` (absent = chosen by the user). */
+export const lightChoiceKeys = ['ledType', 'directionId', 'voltage', 'driver', 'dimming', 'ip'] as const;
+export type LightChoiceKey = (typeof lightChoiceKeys)[number];
 
 export const componentSchema = z.strictObject({
   id,
@@ -131,6 +151,7 @@ export const componentSchema = z.strictObject({
     driver: z.enum(Object.keys(driverTypes) as [keyof typeof driverTypes, ...(keyof typeof driverTypes)[]]).optional(),
     dimming: z.enum(dimmingModes).optional(),
     ip: z.enum(ipRatings).optional(),
+    sources: z.partialRecord(z.enum(lightChoiceKeys), source).optional(),
   }),
 });
 
@@ -217,6 +238,57 @@ export function dimensionKeys(kind: ProductType): DimensionKey[] {
   if (kind === 'linear') return ['length', 'width', 'height'];
   if (kind === 'arc') return ['width', 'depth', 'height', 'radius'];
   return ['width', 'depth', 'height', 'length'];
+}
+
+/**
+ * Applies a manual edit to a material entry. Each of material, finish and colour that the user
+ * changes becomes user-supplied; untouched fields keep their recorded provenance.
+ */
+export function withUserMaterialChoice(entry: Material, patch: Partial<Material>): Material {
+  const next: Material = { ...entry, ...patch };
+  if ('material' in patch && !('materialSource' in patch)) delete next.materialSource;
+  if (('finish' in patch || 'finishDetail' in patch) && !('finishSource' in patch)) delete next.finishSource;
+  if ('color' in patch && !('colorSource' in patch)) delete next.colorSource;
+  for (const key of Object.keys(next) as (keyof Material)[]) if (next[key] === undefined) delete next[key];
+  return next;
+}
+
+/** Provenance of an enumerated light choice; a value without a recorded source was entered by the user. */
+export function lightChoiceSource(light: Component['light'], key: LightChoiceKey): Source | undefined {
+  if (light[key] === undefined) return undefined;
+  return light.sources?.[key] ?? 'user';
+}
+
+/** Sets an enumerated light field chosen by the user and clears any AI/catalogue provenance for it. */
+export function withUserLightChoice<K extends LightChoiceKey>(
+  light: Component['light'],
+  key: K,
+  value: Component['light'][K],
+): Component['light'] {
+  const next: Component['light'] = { ...light, [key]: value };
+  if (value === undefined) delete next[key];
+  if (light.sources?.[key]) {
+    const { [key]: _removed, ...rest } = light.sources;
+    if (Object.keys(rest).length) next.sources = rest;
+    else delete next.sources;
+  }
+  return next;
+}
+
+/** Sets an enumerated light field proposed by AI or documentation, recording its provenance. */
+export function withSourcedLightChoice<K extends LightChoiceKey>(
+  light: Component['light'],
+  key: K,
+  value: NonNullable<Component['light'][K]>,
+  provenance: Source,
+): Component['light'] {
+  const sources = { ...light.sources };
+  if (provenance === 'user') delete sources[key];
+  else sources[key] = provenance;
+  const next: Component['light'] = { ...light, [key]: value };
+  if (Object.keys(sources).length) next.sources = sources;
+  else delete next.sources;
+  return next;
 }
 
 export function newComponent(kind: ProductType = 'pendant'): Component {

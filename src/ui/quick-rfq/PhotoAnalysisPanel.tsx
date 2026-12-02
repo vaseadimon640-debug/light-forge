@@ -49,7 +49,7 @@ import {
 } from './photoAnalysis';
 
 const productTypeKeys = Object.keys(productTypes) as ProductType[];
-const materialKeys = Object.keys(materials) as Material['material'][];
+const materialKeys = Object.keys(materials) as NonNullable<Material['material']>[];
 const finishKeys = Object.keys(finishes) as NonNullable<Material['finish']>[];
 const directionKeys = Object.keys(directions) as NonNullable<Component['light']['directionId']>[];
 const sourceKeys: Measurement['source'][] = ['estimated', 'user', 'documentation'];
@@ -121,7 +121,7 @@ function PhotoSuggestionCard({
   const [editSource, setEditSource] = useState<Measurement['source']>('estimated');
   const [editDirection, setEditDirection] = useState<NonNullable<Component['light']['directionId']>>('down');
   const [editPart, setEditPart] = useState<string>('');
-  const [editMaterial, setEditMaterial] = useState<Material['material']>('solidBrass');
+  const [editMaterial, setEditMaterial] = useState<NonNullable<Material['material']>>('solidBrass');
   const [editFinish, setEditFinish] = useState<NonNullable<Material['finish']> | ''>('');
   const [editColor, setEditColor] = useState<string>('');
 
@@ -495,7 +495,7 @@ function PhotoSuggestionCard({
                   id={`lf-sugg-input-mat-${suggestion.id}`}
                   className="lf-select"
                   value={editMaterial}
-                  onChange={event => setEditMaterial(event.target.value as Material['material'])}
+                  onChange={event => setEditMaterial(event.target.value as NonNullable<Material['material']>)}
                 >
                   {materialKeys.map(key => (
                     <option key={key} value={key}>

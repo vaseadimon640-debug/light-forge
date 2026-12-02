@@ -11,9 +11,11 @@ import {
   dimensions,
   directions,
   finishes,
+  materialNames,
   materials,
   productTypes,
   sources,
+  withSourcedLightChoice,
   type Component,
   type DimensionKey,
   type Material,
@@ -207,7 +209,7 @@ export type GeminiProposalPayload =
   | {
       kind: 'material';
       part: string;
-      material: Material['material'];
+      material: NonNullable<Material['material']>;
       materialDetail?: string;
       finish?: Material['finish'];
       finishDetail?: string;
@@ -303,7 +305,7 @@ export function buildPhotoProposals(
       label: `${partName} — материал / отделка / цвет`,
       proposedDisplay: partsLabel,
       currentDisplay: existingMat
-        ? `${materials[existingMat.material][0]}${existingMat.finish ? ` · ${finishes[existingMat.finish][0]}` : ''}`
+        ? `${materialNames(existingMat.material)[0]}${existingMat.finish ? ` · ${finishes[existingMat.finish][0]}` : ''}`
         : 'Не задано',
       status: 'estimated',
       source: 'estimated',
@@ -628,7 +630,7 @@ export function buildDrawingProposals(
       ]
         .filter(Boolean)
         .join(' · '),
-      currentDisplay: existingMat ? materials[existingMat.material][0] : 'Не задано',
+      currentDisplay: existingMat ? materialNames(existingMat.material)[0] : 'Не задано',
       status: mat.status,
       source,
       hasManualValue: hasManual,
@@ -716,7 +718,7 @@ export function applyGeminiProposals(
     }
 
     if (payload.kind === 'lightDirection') {
-      target.light = { ...target.light, directionId: payload.directionId };
+      target.light = withSourcedLightChoice(target.light, 'directionId', payload.directionId, proposal.source);
       appliedCount += 1;
       continue;
     }
@@ -731,19 +733,19 @@ export function applyGeminiProposals(
     }
 
     if (payload.kind === 'ipRating') {
-      target.light = { ...target.light, ip: payload.value };
+      target.light = withSourcedLightChoice(target.light, 'ip', payload.value, proposal.source);
       appliedCount += 1;
       continue;
     }
 
     if (payload.kind === 'dimming') {
-      target.light = { ...target.light, dimming: payload.value };
+      target.light = withSourcedLightChoice(target.light, 'dimming', payload.value, proposal.source);
       appliedCount += 1;
       continue;
     }
 
     if (payload.kind === 'voltage') {
-      target.light = { ...target.light, voltage: payload.value };
+      target.light = withSourcedLightChoice(target.light, 'voltage', payload.value, proposal.source);
       appliedCount += 1;
       continue;
     }
@@ -760,10 +762,11 @@ export function applyGeminiProposals(
         id: idx >= 0 ? target.materials[idx].id : crypto.randomUUID(),
         part: payload.part,
         material: payload.material,
+        materialSource: proposal.source,
         ...(payload.materialDetail ? { materialDetail: payload.materialDetail } : {}),
-        ...(payload.finish ? { finish: payload.finish } : {}),
-        ...(payload.finishDetail ? { finishDetail: payload.finishDetail } : {}),
-        ...(payload.color ? { color: payload.color } : {}),
+        ...(payload.finish ? { finish: payload.finish, finishSource: proposal.source } : {}),
+        ...(payload.finishDetail ? { finishDetail: payload.finishDetail, finishSource: proposal.source } : {}),
+        ...(payload.color ? { color: payload.color, colorSource: proposal.source } : {}),
       };
       target.materials =
         idx >= 0

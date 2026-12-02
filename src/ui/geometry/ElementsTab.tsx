@@ -137,7 +137,15 @@ export function ElementsTab({
               id={`el-shape-${element.id}`}
               className="lfg-select"
               value={element.shape.type}
-              onChange={e => update(cur => ({ ...cur, shape: createDefaultShape(e.target.value as Shape['type']) }))}
+              onChange={e => {
+                const nextType = e.target.value as Shape['type'];
+                // Changing the shape replaces its dimensions with placeholders; ask before discarding stated values.
+                const hasStated = Object.values(element.shape).some(
+                  v => typeof v === 'object' && v !== null && 'source' in v && v.source !== 'estimated',
+                );
+                if (hasStated && !window.confirm('Сменить тип формы? Введённые размеры этого элемента будут заменены оценочными значениями.')) return;
+                update(cur => ({ ...cur, shape: createDefaultShape(nextType) }));
+              }}
             >
               {shapeTypes.map(st => (
                 <option key={st} value={st}>{shapeLabels[st]}</option>

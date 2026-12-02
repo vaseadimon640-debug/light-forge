@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { newComponent, newProject, photoSchema, productTypes, type ProductType } from '../domain/project.ts';
+import { newComponent, newProject, photoSchema, productTypes, withSourcedLightChoice, type ProductType } from '../domain/project.ts';
 import type { ProjectSnapshot } from '../storage/projects.ts';
 import { mylineSpecifications, specificationsSchema } from './specifications.ts';
 
@@ -141,24 +141,36 @@ export function searchLinks(query: string, mode: SearchInput['mode']) {
 export function projectFromSearch(result: SearchResult, variant?: Variant, image?: File): ProjectSnapshot {
   const project = newProject();
   project.name = [result.brand, result.name].filter(Boolean).join(' ').slice(0,120);
-  project.notes = [`Reference: ${result.source}`, result.documentUrl ? `Technical sheet: ${result.documentUrl}` : '',
-    result.details ?? 'Manufacturer and product details to be confirmed.'].filter(Boolean).join('\n').slice(0,1000);
-  // A result can be an approximate match to the input and still have documented product specifications.
+  // A manufacturer record chosen by the user is the reference product itself, so its documented data
+  // can describe the luminaire. A similar model only points at another product: its datasheet does not
+  // describe the photographed luminaire, so nothing from it is copied into the specification.
+  const isManufacturerRecord = result.category === 'verified_original' && result.evidence === 'manufacturer_catalogue';
+  project.notes = [
+    isManufacturerRecord
+      ? `Reference product: ${result.source}`
+      : `Similar product for reference only (Original not verified, not the photographed luminaire): ${result.source}`,
+    result.documentUrl ? `Technical sheet: ${result.documentUrl}` : '',
+    result.details ?? 'Manufacturer and product details to be confirmed.',
+  ].filter(Boolean).join('\n').slice(0,1000);
   const documented = result.evidence !== 'user_link' && result.category !== 'unverified'
     ? catalogue.find(entry => entry.id === result.id && entry.source === result.source)
     : undefined;
   if (documented?.kind) {
+    // The product type is a starting point the user can change; it carries no measured values.
     project.kind = documented.kind;
     const component = newComponent(documented.kind);
-    component.name = documented.name;
-    const verifiedVariant = documented.variants?.find(item => item.sku === variant?.sku);
-    if (verifiedVariant) {
-      project.code = verifiedVariant.sku;
-      for (const [key, value] of [['width', verifiedVariant.widthMm], ['depth', verifiedVariant.depthMm], ['height', verifiedVariant.heightMm]] as const) {
-        component.dimensions[key] = { value, source: 'documentation' };
+    component.name = isManufacturerRecord ? documented.name : 'Корпус';
+    if (isManufacturerRecord) {
+      const verifiedVariant = documented.variants?.find(item => item.sku === variant?.sku);
+      if (verifiedVariant) {
+        project.code = verifiedVariant.sku;
+        for (const [key, value] of [['width', verifiedVariant.widthMm], ['depth', verifiedVariant.depthMm], ['height', verifiedVariant.heightMm]] as const) {
+          component.dimensions[key] = { value, source: 'documentation' };
+        }
       }
+      if (documented.confirmedDimming)
+        component.light = withSourcedLightChoice(component.light, 'dimming', documented.confirmedDimming, 'documentation');
     }
-    if (documented.confirmedDimming) component.light.dimming = documented.confirmedDimming;
     project.components = [component];
   }
   if (!image) return { project, originals: {} };

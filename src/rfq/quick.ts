@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dimensions, dimensionKeys, directions, driverTypes, finishes, ledTypes, materials, productTypes, projectSchema, sources, type DimensionKey, type Measurement } from '../domain/project.ts';
+import { dimensions, dimensionKeys, directions, driverTypes, finishes, ledTypes, lightChoiceSource, materialNames, productTypes, projectSchema, sources, type DimensionKey, type Material, type Measurement, type Source } from '../domain/project.ts';
 import { compositionSchema } from '../geometry/schema.ts';
 import { resolveComposition } from '../geometry/resolve.ts';
 import type { ResolvedComposition, ResolvedValue } from '../geometry/result.ts';
@@ -35,14 +35,30 @@ const measured = (measurement: Measurement | undefined, unit = ''): Cell => {
   return pair(`${number} · ${en}`, `${number} · ${zh}`);
 };
 
+/** Marks an enumerated choice that did not come from the user (AI estimate or documentation). */
+const sourced = (cell: Cell, source: Source | undefined): Cell => {
+  if (!source || source === 'user') return cell;
+  const [, en, zh] = sources[source];
+  return pair(`${localize(cell, 'en')} · ${en}`, `${localize(cell, 'zh')} · ${zh}`);
+};
+
 const lengthMetric = new Intl.NumberFormat('en', { useGrouping: false, maximumFractionDigits: 2 });
 
+const estimateWithheld = pair(
+  'To be confirmed by manufacturer (3D layout estimate only, not issued)',
+  '待制造商确认（仅为三维布局估算，不作为正式数据）',
+);
+
+/**
+ * Levels and suspension lengths are only issued when every input is specified. A value that relies
+ * on an estimated position (for example a placeholder elevation in a 3D layout) is withheld rather
+ * than printed as a number, so a factory never cuts cables or straps to an invented length.
+ */
 function calculatedLength(length: ResolvedValue, format = metric): Cell {
   if (length.valueMm === null) return unknown;
+  if (length.quality === 'estimated') return estimateWithheld;
   const number = `${format.format(length.valueMm)} mm`;
-  return length.quality === 'estimated'
-    ? pair(`${number} · Estimated`, `${number} · 估算`)
-    : pair(`${number} · Calculated from specified data`, `${number} · 按已知数据计算`);
+  return pair(`${number} · Calculated from specified data`, `${number} · 按已知数据计算`);
 }
 
 function addMountingDetails(rows: Section['rows'], resolved: ResolvedComposition) {
@@ -99,6 +115,15 @@ const factoryQuestions = [
 ];
 
 export class RfqConflict extends Error {}
+
+/**
+ * Materials that may be stated as binding requirements (e.g. solid brass, genuine leather).
+ * An estimated material — such as an AI guess from a photo — is printed as an estimate and never
+ * turns into a “no substitution” clause until the user or documentation confirms it.
+ */
+export function requiredMaterials(items: Material[]): Set<NonNullable<Material['material']>> {
+  return new Set(items.flatMap(item => item.material && item.materialSource !== 'estimated' ? [item.material] : []));
+}
 
 export function buildQuickRfq(input: unknown): QuickRfq {
   const { project, composition } = quickRfqRequestSchema.parse(input);
@@ -157,7 +182,8 @@ export function buildQuickRfq(input: unknown): QuickRfq {
           const entered = component.dimensions[key];
           if (entered && !sameValue(entered.value, measurement.value))
             throw new RfqConflict(`Project and composition disagree on ${component.name} ${key}.`);
-          if (entered?.source === 'estimated') measurement.source = 'estimated';
+          // A dimension the user or documentation stated keeps that provenance; the arc solver only reproduces it.
+          if (entered) measurement.source = entered.source;
         } else {
           consistent(component.dimensions[key], measurement, `${component.name} ${key}`);
         }
@@ -189,32 +215,40 @@ export function buildQuickRfq(input: unknown): QuickRfq {
       ...[...knownKeys].map((key): [Cell, Cell] => [translate(dimensions[key]), measured(knownDimensions[key], ' mm')]),
       [pair('CCT', '色温'), measured(light.cct, ' K')],
       [pair('CRI', '显色指数'), measured(light.cri)],
-      ...(light.ledType ? [[pair('LED source type', 'LED 光源类型'), translate(ledTypes[light.ledType])] as [Cell, Cell]] : []),
+      ...(light.ledType ? [[pair('LED source type', 'LED 光源类型'),
+        sourced(translate(ledTypes[light.ledType]), lightChoiceSource(light, 'ledType'))] as [Cell, Cell]] : []),
       [pair('Power per component', '单件功率'), measured(light.watts, ' W')],
       [pair('Luminous flux per component', '单件光通量'), measured(light.lumens, ' lm')],
-      [pair('Light direction', '出光方向'), light.directionId ? translate(directions[light.directionId]) : unknown],
+      [pair('Light direction', '出光方向'), light.directionId
+        ? sourced(translate(directions[light.directionId]), lightChoiceSource(light, 'directionId')) : unknown],
       ...(light.beamAngleDeg ? [[pair('Beam angle', '光束角'), measured(light.beamAngleDeg, '°')] as [Cell, Cell]] : []),
-      [pair('Dimming', '调光'), light.dimming === 'none' ? pair('None', '不调光') : light.dimming ?? unknown],
-      [pair('IP rating', '防护等级'), light.ip ?? unknown],
+      [pair('Dimming', '调光'), light.dimming
+        ? sourced(light.dimming === 'none' ? pair('None', '不调光') : light.dimming, lightChoiceSource(light, 'dimming')) : unknown],
+      [pair('IP rating', '防护等级'), light.ip ? sourced(light.ip, lightChoiceSource(light, 'ip')) : unknown],
       [
         pair('Driver and input voltage', '驱动器及输入电压'),
         light.driver || light.voltage
           ? pair(
-              [light.driver ? localize(translate(driverTypes[light.driver]), 'en') : null, light.voltage ?? null].filter(Boolean).join(' · '),
-              [light.driver ? localize(translate(driverTypes[light.driver]), 'zh') : null, light.voltage ?? null].filter(Boolean).join(' · '),
+              [light.driver ? localize(sourced(translate(driverTypes[light.driver]), lightChoiceSource(light, 'driver')), 'en') : null,
+                light.voltage ? localize(sourced(light.voltage, lightChoiceSource(light, 'voltage')), 'en') : null].filter(Boolean).join(' · '),
+              [light.driver ? localize(sourced(translate(driverTypes[light.driver]), lightChoiceSource(light, 'driver')), 'zh') : null,
+                light.voltage ? localize(sourced(light.voltage, lightChoiceSource(light, 'voltage')), 'zh') : null].filter(Boolean).join(' · '),
             )
           : unknown,
       ],
     ];
     for (const material of component.materials) {
       const describe = (detail: Cell, lang: 'en' | 'zh') => localize(detail, lang);
-      const body = finishText(material.materialDetail, translate(materials[material.material]));
+      const body = material.material
+        ? sourced(finishText(material.materialDetail, translate(materialNames(material.material))), material.materialSource)
+        : material.materialDetail ? finishText(material.materialDetail, unknown) : unknown;
       const finish = material.finishDetail || material.finish
-        ? finishText(material.finishDetail, material.finish ? translate(finishes[material.finish]) : pair('Custom finish', '定制表面处理'))
+        ? sourced(finishText(material.finishDetail, material.finish ? translate(finishes[material.finish]) : pair('Custom finish', '定制表面处理')), material.finishSource)
         : unknown;
+      const colour = material.color ? sourced(material.color, material.colorSource) : undefined;
       rows.push([pair(`Material · ${material.part}`, `材质 · ${material.part}`), pair(
-        `${describe(body, 'en')} | Finish: ${describe(finish, 'en')}${material.color ? ` | Colour: ${material.color}` : ''}`,
-        `${describe(body, 'zh')} | 表面处理：${describe(finish, 'zh')}${material.color ? ` | 颜色：${material.color}` : ''}`,
+        `${describe(body, 'en')} | Finish: ${describe(finish, 'en')}${colour ? ` | Colour: ${describe(colour, 'en')}` : ''}`,
+        `${describe(body, 'zh')} | 表面处理：${describe(finish, 'zh')}${colour ? ` | 颜色：${describe(colour, 'zh')}` : ''}`,
       )]);
     }
     if (!component.materials.length) rows.push([pair('Materials and finishes', '材质及表面处理'), unknown]);
@@ -240,9 +274,11 @@ export function buildQuickRfq(input: unknown): QuickRfq {
       }
       rows.push([
         pair(`${index + 1}. ${part.name} · lowest point above tabletop`, `${index + 1}. ${part.name} · 灯具最低点距桌面`),
-        level && level.valueMm !== null
-          ? measured({ value: level.valueMm, source: level.quality === 'estimated' ? 'estimated' : placement.lowestAboveTabletopMm?.source ?? 'user' }, ' mm')
-          : measured(placement.lowestAboveTabletopMm, ' mm'),
+        // The stated value (already checked against the layout above) keeps its own provenance;
+        // a level that exists only in the 3D layout is reported as calculated, never as user-supplied.
+        placement.lowestAboveTabletopMm
+          ? measured(placement.lowestAboveTabletopMm, ' mm')
+          : level && level.valueMm !== null ? calculatedLength(level) : unknown,
       ]);
     }
     if (resolved) {
@@ -257,7 +293,7 @@ export function buildQuickRfq(input: unknown): QuickRfq {
     rendered.push({ title: pair('Mounting references', '安装基准'), rows });
   }
 
-  const used = new Set(project.components.flatMap(component => component.materials.map(material => material.material)));
+  const used = requiredMaterials(project.components.flatMap(component => component.materials));
   const requirements = [
     ...(project.strictMaterials ? [pair('No material substitutions without written approval.', '未经书面批准，不得替换材质。')] : []),
     ...(used.has('solidBrass') ? [blockedBrass] : []),

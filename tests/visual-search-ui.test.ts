@@ -216,10 +216,12 @@ test('local visual search helpers distinguish same_file vs similar_image, preser
   assert.ok(linkedMyline.specifications);
   const icba02 = linkedMyline.variants?.find(v => v.sku === 'ICBA02');
   assert.ok(icba02);
+  // A photo match is not proof of the original: the RFQ references it without copying its datasheet.
   const rfq = projectFromSearch(linkedMyline, icba02);
-  assert.equal(rfq.project.code, 'ICBA02');
-  assert.deepEqual(rfq.project.components[0].dimensions.width, { value: 900, source: 'documentation' });
-  assert.equal(rfq.project.components[0].light.dimming, 'DALI');
+  assert.equal(rfq.project.code, '');
+  assert.equal(rfq.project.components[0].dimensions.width, undefined);
+  assert.equal(rfq.project.components[0].light.dimming, undefined);
+  assert.match(rfq.project.notes, /emmemobili\.it/);
 
   // Unknown domain remains unverified; missing source yields undefined
   const unverified = resolveLocalMatchResult({

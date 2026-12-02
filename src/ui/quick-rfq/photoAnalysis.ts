@@ -2,9 +2,12 @@ import {
   dimensions,
   directions,
   finishes,
+  materialNames,
   materials,
   productTypes,
   sources,
+  withSourcedLightChoice,
+  withUserLightChoice,
   type Component,
   type DimensionKey,
   type Material,
@@ -43,7 +46,7 @@ export type PhotoSuggestionPayload =
       kind: 'material';
       componentId?: string;
       part: string;
-      material: Material['material'];
+      material: NonNullable<Material['material']>;
       materialDetail?: string;
       finish?: Material['finish'];
       finishDetail?: string;
@@ -84,7 +87,7 @@ export type PhotoSuggestionEditOverride =
   | {
       kind: 'material';
       part: string;
-      material: Material['material'];
+      material: NonNullable<Material['material']>;
       materialDetail?: string;
       finish?: Material['finish'];
       finishDetail?: string;
@@ -273,14 +276,14 @@ export function formatLengthForUnit(valueMm: number, unit: Unit): string {
 
 export function formatMaterialSummary(item: {
   part: string;
-  material: Material['material'];
+  material?: Material['material'];
   materialDetail?: string;
   finish?: Material['finish'];
   finishDetail?: string;
   color?: string;
 }): string {
   const parts: string[] = [
-    `${item.part}: ${materials[item.material][0]}${item.materialDetail ? ` (${item.materialDetail})` : ''}`,
+    `${item.part}: ${materialNames(item.material)[0]}${item.materialDetail ? ` (${item.materialDetail})` : ''}`,
   ];
   if (item.finish) {
     parts.push(`отделка — ${finishes[item.finish][0]}${item.finishDetail ? ` (${item.finishDetail})` : ''}`);
@@ -545,14 +548,17 @@ export function applyPhotoSuggestion(
     const normalized = normalizePartName(nextPart);
     const matchIndex = target.materials.findIndex(item => normalizePartName(item.part) === normalized);
 
+    // Accepted unchanged, a photo-based proposal stays an estimate; an edited one is the user's choice.
+    const photoEstimate = override?.kind === 'material' ? {} : { materialSource: 'estimated' as const };
     const entry: Material = {
       id: matchIndex >= 0 ? target.materials[matchIndex].id : crypto.randomUUID(),
       part: nextPart,
       material: nextMat,
+      ...photoEstimate,
       ...(nextMatDetail ? { materialDetail: nextMatDetail } : {}),
-      ...(nextFinish ? { finish: nextFinish } : {}),
+      ...(nextFinish ? { finish: nextFinish, ...(override?.kind === 'material' ? {} : { finishSource: 'estimated' as const }) } : {}),
       ...(nextFinishDetail ? { finishDetail: nextFinishDetail } : {}),
-      ...(nextColor ? { color: nextColor } : {}),
+      ...(nextColor ? { color: nextColor, ...(override?.kind === 'material' ? {} : { colorSource: 'estimated' as const }) } : {}),
     };
 
     if (matchIndex < 0 && target.materials.length >= 16) {
@@ -584,7 +590,14 @@ export function applyPhotoSuggestion(
       project: {
         ...project,
         components: project.components.map(comp =>
-          comp.id === target.id ? { ...comp, light: { ...comp.light, directionId } } : comp,
+          comp.id === target.id
+            ? {
+                ...comp,
+                light: override?.kind === 'lightDirection'
+                  ? withUserLightChoice(comp.light, 'directionId', directionId)
+                  : withSourcedLightChoice(comp.light, 'directionId', directionId, 'estimated'),
+              }
+            : comp,
         ),
       },
       appliedSummary: `${directions[directionId][0]} (${directions[directionId][1]})`,

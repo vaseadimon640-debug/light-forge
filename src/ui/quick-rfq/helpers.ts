@@ -231,8 +231,8 @@ export function updateComponentInProject(
 export function createMaterialRow(part = ''): Material {
   return {
     id: crypto.randomUUID(),
+    // No default base material: it stays “to be confirmed” until the user picks one.
     part: part || 'Корпус',
-    material: 'solidBrass',
   };
 }
 

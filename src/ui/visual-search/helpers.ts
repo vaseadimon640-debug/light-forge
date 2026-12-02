@@ -80,7 +80,7 @@ export function categoryMeta(category: SearchResult['category']): CategoryMeta {
   switch (category) {
     case 'verified_original':
       return {
-        badge: 'Оригинал · каталог производителя',
+        badge: 'Запись производителя · сходство с фото не подтверждено',
         shortLabel: 'Запись производителя',
         tone: 'doc',
         explanation: 'Официальная модель и техпаспорт производителя. Совпадение с вашим фото требует проверки.',

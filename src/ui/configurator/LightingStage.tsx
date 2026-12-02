@@ -21,6 +21,7 @@ import {
   sources,
   type Component,
   type Project,
+  withUserLightChoice,
 } from '@/domain/project';
 import { AlertIcon, CheckIcon, SparkIcon } from '../icons';
 import { orderedPhotos } from '../quick-rfq/helpers';
@@ -140,12 +141,8 @@ export function LightingStage({
       ...p,
       components: p.components.map((item, idx) => {
         if (idx !== safeIdx) return item;
-        const nextLight = { ...item.light };
-        if (!value) {
-          delete nextLight[key];
-        } else {
-          nextLight[key] = value as Component['light'][K];
-        }
+        // A manual choice replaces any AI/documentation provenance recorded for this field.
+        const nextLight = withUserLightChoice(item.light, key, (value || undefined) as Component['light'][K]);
         return { ...item, light: nextLight };
       }),
     }), `light:${safeIdx}:${key}`);

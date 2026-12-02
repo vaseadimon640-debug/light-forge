@@ -98,7 +98,9 @@ test('RFQ distinguishes estimated, missing and invalid lengths', () => {
   delete input.composition.suspensions[0].allowanceMm;
   input.composition.canopies[0].dropMm.source = 'estimated';
   let text = textQuickRfq(buildQuickRfq(input), 'en');
-  assert.match(text, /Load-bearing cable \(cable\) · Path length: 1150 mm · Estimated/);
+  // A length that relies on an estimated input is withheld, never printed as a number to cut to.
+  assert.match(text, /Load-bearing cable \(cable\) · Path length: To be confirmed by manufacturer \(3D layout estimate only, not issued\)/);
+  assert.doesNotMatch(text, /1150 mm/);
   assert.match(text, /Load-bearing cable \(cable\) · Cut length for quotation, including allowance: To be confirmed/);
 
   input.composition.elements[0].position.lowest = { datum: 'floor', offsetMm: { value: 2990, source: 'user' } };

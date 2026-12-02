@@ -56,7 +56,8 @@ export function AxisInput({
     if (!Number.isFinite(num)) return;
     if (min !== undefined && num < min) return;
     if (max !== undefined && num > max) return;
-    onChange({ value: num, source: value?.source ?? 'user' });
+    // A number the user types is user-supplied; an unchanged value keeps its recorded source.
+    onChange({ value: num, source: value && value.value === num ? value.source : 'user' });
   }
 
   return (
