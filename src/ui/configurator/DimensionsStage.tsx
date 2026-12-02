@@ -628,9 +628,6 @@ export function DimensionsStage({
                   <div key={key} className="lfw-field">
                     <label htmlFor={`lfw-dim-${key}`}>
                       {dimensions[key][0]} (мм)
-                      {key === 'profileThickness' && comp.kind === 'arc' && (
-                        <span className="lfw-field-note"> · радиальная толщина дуги</span>
-                      )}
                       {current && <ProvenanceMark source={current.source} />}
                     </label>
                     <input
@@ -638,7 +635,8 @@ export function DimensionsStage({
                       type="number"
                       min={0}
                       step="1"
-                      placeholder="Не задано"
+                      placeholder={key === 'profileThickness' && comp.kind === 'arc' ? 'Радиальная, не задано' : 'Не задано'}
+                      title={key === 'profileThickness' && comp.kind === 'arc' ? 'Радиальная толщина сечения дуги' : undefined}
                       value={current ? String(current.value) : ''}
                       onChange={(e) => updateCompDimension(key, e.target.value)}
                     />
