@@ -163,3 +163,65 @@ html body .vs-topbar.lf-studio-topbar {
 
 /* Labels above headings repeated the heading itself; the heading alone carries the section. */
 html body .vs-section-eyebrow { display: none; }
+
+/* The light line marks state only (active section, current step, chosen option), not titles. */
+html body .lf-studio-banner::after { display: none; }
+
+/* Library: cards keep their proportion even when there is a single project. */
+html body .atelier-library[data-view='grid'] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+
+/* 3D Studio on phones: the action row scrolls sideways instead of stacking three rows high. */
+@media (max-width: 640px) {
+  html body .lfg-topbar .lfg-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+  html body .lfg-topbar .lfg-actions::-webkit-scrollbar { display: none; }
+  html body .lfg-topbar .lfg-actions > * { flex-shrink: 0; }
+}
+
+/* Settings: the segmented control already shows the current choice; no echo badge beside it. */
+html body .lf-settings-pref-label .lf-st-pill { display: none; }
+
+/* Raw text (RFQ text preview, JSON) keeps a real monospace face. */
+html body :is(pre, code, kbd, samp, textarea.lf-code) { font-family: var(--font-code); }
+html body .mono { letter-spacing: 0; }
+
+/* The sticky search toolbar sits on the canvas colour so content never shows through it. */
+html body .vs-topbar.lf-studio-topbar {
+  background: var(--bg-canvas);
+  backdrop-filter: none;
+}
+
+/* Search result card: a calm drawing plate and one clear action.
+   Secondary actions become a quiet row of text buttons; the RFQ button stays the single CTA. */
+html body .vs-plate {
+  min-height: 168px;
+  background: var(--bg-subtle);
+}
+html body .vs-plate-svg { max-width: 200px; height: 96px; }
+html body .vs-card-actions-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+}
+html body .vs-card-actions-grid .lf-btn {
+  min-height: 34px;
+  padding: 0 8px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--ink-secondary);
+}
+html body .vs-card-actions-grid .lf-btn:hover { background: var(--bg-hover); color: var(--ink-primary); }
+html body .vs-card-actions-grid .lf-btn[aria-pressed='true'] {
+  color: var(--brass);
+  box-shadow: inset 0 -2px 0 var(--light-line);
+}
+html body .vs-card-actions-grid .lf-btn.lf-btn--primary {
+  background: var(--accent);
+  color: var(--ink-inverse);
+}

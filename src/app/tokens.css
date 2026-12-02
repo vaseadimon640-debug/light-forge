@@ -17,7 +17,9 @@
   /* ---------- Typography ---------- */
   --font-sans: 'Onest Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Noto Sans', 'Liberation Sans', sans-serif;
   --font-display: var(--font-sans);   /* headings use the same family in a light weight */
-  --font-mono: 'Cascadia Mono', 'SF Mono', 'Liberation Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
+  /* Figures use Onest's tabular numerals; a true monospace face is kept for code and raw text only. */
+  --font-mono: var(--font-sans);
+  --font-code: 'Cascadia Mono', 'SF Mono', 'Liberation Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
   --weight-display: 300;
   --tracking-display: -0.025em;
 
