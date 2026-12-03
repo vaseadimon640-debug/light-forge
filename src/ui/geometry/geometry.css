@@ -1324,3 +1324,152 @@
 .lfg-3d-tag--axis-x { color: var(--axis-x); }
 .lfg-3d-tag--axis-y { color: var(--axis-y); }
 .lfg-3d-tag--axis-z { color: var(--axis-z); }
+
+/* ==========================================================================
+   Showcase studio: the picture first. One title, one primary action, one floating dock.
+   ========================================================================== */
+
+.lfg-title-wrap { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.lfg-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-display, 300);
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lfg-title-sub { font-size: var(--text-sm); color: var(--ink-muted); white-space: nowrap; }
+
+.lfg-btn--quiet { background: transparent; border-color: transparent; box-shadow: none; }
+.lfg-btn--quiet:hover:not(:disabled) { background: var(--bg-hover); }
+.lfg-count { font-variant-numeric: tabular-nums; color: var(--ink-muted); margin-left: 4px; }
+
+/* Desktop: panels open on demand; the 3D takes the room that is left. */
+@media (min-width: 1025px) {
+  .lfg-workspace--three-pane[data-inspector='closed'] .lfg-inspector { display: none; }
+  .lfg-workspace--three-pane[data-outliner='collapsed'][data-inspector='closed'] { grid-template-columns: minmax(0, 1fr); }
+  .lfg-workspace--three-pane[data-outliner='open'][data-inspector='closed'] { grid-template-columns: 256px minmax(0, 1fr); }
+}
+
+.lfg-inspector-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lfg-inspector-titlebar h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; }
+@media (max-width: 1024px) { .lfg-inspector-close { display: none; } }
+
+/* Menus built on <details>: no script, keyboard friendly. */
+.lfg-menu { position: relative; }
+.lfg-menu > summary { list-style: none; cursor: pointer; }
+.lfg-menu > summary::-webkit-details-marker { display: none; }
+.lfg-menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+.lfg-menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+}
+.lfg-menu-list button:hover, .lfg-menu-list button:focus-visible { background: var(--bg-hover); }
+.lfg-menu-list button[aria-pressed='true'] { box-shadow: inset 2px 0 0 var(--light-line); }
+.lfg-menu-list hr { border: 0; border-top: 1px solid var(--border); margin: 4px 2px; }
+.lfg-menu--up .lfg-menu-list { top: auto; bottom: calc(100% + 8px); right: auto; left: 50%; transform: translateX(-50%); }
+
+/* The dock floats over the picture, centred at the bottom. */
+.lfg-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  max-width: calc(100% - 24px);
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-md);
+}
+.lfg-dock-group { display: flex; gap: 2px; }
+.lfg-dock-sep { width: 1px; align-self: stretch; margin: 6px 4px; background: var(--border); }
+.lfg-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: var(--text-md);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.lfg-dock-btn:hover { background: var(--bg-hover); color: var(--ink-primary); }
+.lfg-dock-btn--active { background: var(--ink-primary); color: var(--bg-surface); }
+.lfg-dock-btn--active:hover { background: var(--ink-primary); color: var(--bg-surface); }
+.lfg-swatch--mini {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ink-primary) 25%, transparent);
+  flex-shrink: 0;
+}
+
+.lfg-scene-note {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 5;
+  padding: 5px 10px;
+  font-size: var(--text-sm);
+  color: var(--status-est-ink);
+  background: color-mix(in srgb, var(--status-est-bg) 90%, transparent);
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+}
+
+/* Drawing-mode layer toggles sit at the top, below the note. */
+.lfg-scene-note + .lfg-dock + .lfg-hud-top { top: 48px; }
+
+@media (max-width: 640px) {
+  .lfg-title-sub { display: none; }
+  .lfg-dock { bottom: 10px; gap: 2px; padding: 4px; }
+  .lfg-dock-btn { padding: 0 9px; min-height: 36px; }
+  .lfg-dock-btn { font-size: var(--text-sm); }
+  .lfg-dock-sep { margin: 6px 1px; }
+  .lfg-menu--up > summary { font-size: 0; gap: 0; }
+  .lfg-menu--up > summary .lfg-swatch--mini { width: 18px; height: 18px; }
+  .lfg-menu--up .lfg-menu-list { left: auto; right: 0; transform: none; }
+  .lfg-scene-note { top: 8px; left: 8px; right: 8px; text-align: center; }
+}
+
+@media (max-width: 1024px) {
+  #lfg-toggle-inspector { display: none; }
+  .lfg-workspace--three-pane[data-mobile-pane='scene'] .lfg-canvas-wrap { height: auto; min-height: 0; }
+  .lfg-workspace--three-pane[data-mobile-pane='scene'] .lfg-canvas-stage { height: calc(100dvh - 190px); min-height: 380px; }
+}
